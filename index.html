@@ -5,34 +5,54 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GoonPigs</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet" />
   <style>
-    @keyframes pulseGlow {
-      0%, 100% { box-shadow: 0 0 18px rgba(236, 72, 153, 0.35); }
-      50% { box-shadow: 0 0 34px rgba(236, 72, 153, 0.75); }
+    body { font-family: 'Inter', sans-serif; }
+    .handwriting { font-family: 'Caveat', cursive; }
+
+    /* Realistic Notebook (Khata) Paper */
+    .notebook-page {
+      background-color: #fdfbf2;
+      background-image:
+        linear-gradient(90deg, transparent 46px, #ef4444 46px, #ef4444 48px, transparent 48px),
+        repeating-linear-gradient(transparent, transparent 35px, #bfdbfe 35px, #bfdbfe 36px);
+      background-size: 100% 100%, 100% 36px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75), inset 0 0 35px rgba(180, 150, 90, 0.14);
     }
-    .glow-pink { animation: pulseGlow 2.2s infinite; }
-    .tab-active { background-color: rgb(219 39 119); color: white; }
+
+    @keyframes stampPop {
+      0% { transform: scale(2.2) rotate(-14deg); opacity: 0; }
+      70% { transform: scale(0.95) rotate(-6deg); opacity: 1; }
+      100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+    }
+    .stamp-anim { animation: stampPop 0.55s ease-out forwards; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.5s ease-out forwards; }
   </style>
 </head>
-<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col font-sans">
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col">
 
-  <!-- ===================== LOGIN SCREEN ===================== -->
-  <div id="login-screen" class="flex-1 flex items-center justify-center p-4">
+  <!-- ===================== 1. LOGIN SCREEN ===================== -->
+  <section id="screen-login" class="flex-1 flex items-center justify-center p-4">
     <div class="bg-zinc-900/90 border border-zinc-800 rounded-3xl p-8 max-w-md w-full text-center shadow-2xl">
       <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-pink-600 to-purple-600 flex items-center justify-center text-3xl font-black shadow-lg">
         GP
       </div>
-      <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
+      <h1 class="text-3xl font-black tracking-tight bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
         GoonPigs
       </h1>
       <p class="text-zinc-400 text-sm mb-8">
-        Sign in with your Google account to enter the gallery, games, and edging timer.
+        Sign in with Google to reserve your spot and claim your member ID.
       </p>
 
-      <!-- Direct Google OAuth Link (Cannot fail or freeze) -->
-      <a id="google-login-btn"
-        href="https://xbrcsyigatuapvveotlw.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fthirteenthpoet.github.io%2FGoonPigs%2F"
-        class="w-full flex items-center justify-center gap-3 bg-white text-zinc-950 font-semibold py-3 px-5 rounded-xl hover:bg-zinc-200 active:scale-[0.99] transition shadow-md cursor-pointer">
+      <a href="https://xbrcsyigatuapvveotlw.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fthirteenthpoet.github.io%2FGoonPigs%2F"
+        class="w-full flex items-center justify-center gap-3 bg-white text-zinc-950 font-semibold py-3.5 px-5 rounded-xl hover:bg-zinc-200 active:scale-[0.99] transition shadow-md cursor-pointer">
         <svg class="w-5 h-5" viewBox="0 0 24 24">
           <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -43,246 +63,194 @@
       </a>
 
       <div id="auth-error" class="hidden mt-4 p-3 rounded-xl bg-red-950/60 border border-red-800/60 text-red-300 text-xs text-left break-words"></div>
-      <div class="mt-6 text-[11px] text-zinc-600">GoonPigs v2.0</div>
+      <div class="mt-6 text-[11px] text-zinc-600">GoonPigs v3.0</div>
     </div>
-  </div>
+  </section>
 
-  <!-- ===================== MAIN APP SCREEN ===================== -->
-  <div id="app-screen" class="hidden flex-1 flex flex-col">
-    <!-- Top Navbar -->
-    <header class="sticky top-0 z-30 bg-zinc-900/95 backdrop-blur border-b border-zinc-800 px-4 sm:px-6 py-3.5">
-      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-pink-600 to-purple-600 flex items-center justify-center font-black text-sm">
-            GP
-          </div>
-          <div>
-            <div class="font-extrabold text-lg leading-none bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent">
-              GoonPigs
-            </div>
-            <div id="user-email" class="text-[11px] text-zinc-400 mt-0.5"></div>
-          </div>
-        </div>
+  <!-- ===================== 2. LOCKED INTRO VIDEO SCREEN ===================== -->
+  <section id="screen-video" class="hidden fixed inset-0 z-50 bg-black flex items-center justify-center overflow-hidden select-none" oncontextmenu="return false">
+    <!-- Video Element (No controls, no clicking, no skipping) -->
+    <video id="intro-video"
+      src="./intro.mp4"
+      playsinline
+      preload="auto"
+      disablePictureInPicture
+      controlsList="nodownload noplaybackrate nofullscreen"
+      class="w-full h-full object-contain pointer-events-none select-none">
+    </video>
 
-        <nav class="flex flex-wrap items-center gap-2 text-sm">
-          <button id="nav-gallery" onclick="showTab('gallery')" class="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition font-medium">
-            Gallery
-          </button>
-          <button id="nav-battle" onclick="showTab('battle')" class="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition font-medium">
-            1v1 Battle
-          </button>
-          <button id="nav-wheel" onclick="showTab('wheel')" class="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition font-medium">
-            Spin Wheel
-          </button>
-          <button onclick="logout()" class="px-3.5 py-1.5 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500/25 transition font-medium">
-            Logout
-          </button>
-        </nav>
+    <!-- Invisible Click Blocker while video is playing -->
+    <div id="video-blocker" class="fixed inset-0 z-10 cursor-not-allowed"></div>
+
+    <!-- Unmute Pill (Only appears if browser blocks autoplay with sound) -->
+    <button id="unmute-btn" onclick="unmuteIntroVideo()"
+      class="hidden fixed top-5 right-5 z-30 px-4 py-2 rounded-full bg-black/75 border border-pink-500/60 text-white text-xs font-semibold backdrop-blur hover:bg-pink-600/80 transition cursor-pointer">
+      Tap for Sound
+    </button>
+
+    <!-- Notice if intro.mp4 has not been uploaded to GitHub yet -->
+    <div id="video-missing-msg" class="hidden fixed inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-zinc-950">
+      <div class="w-14 h-14 rounded-2xl bg-pink-600/20 border border-pink-500/40 flex items-center justify-center text-pink-400 font-black text-xl mb-4">
+        GP
       </div>
-    </header>
+      <p class="text-zinc-200 font-semibold text-lg mb-1">Welcome to GoonPigs</p>
+      <p class="text-zinc-500 text-xs max-w-sm">
+        Intro video (<code class="text-pink-400">intro.mp4</code>) not found yet. Upload <code class="text-pink-400">intro.mp4</code> to your GitHub repo to play it automatically here.
+      </p>
+    </div>
 
-    <!-- Main Content -->
-    <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto">
+    <!-- START / PLAY BUTTON (Appears ONLY after video ends) -->
+    <div id="video-end-overlay" class="hidden fixed inset-0 z-30 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center fade-up">
+      <p class="text-xs uppercase tracking-[0.25em] text-pink-400 font-bold mb-3">Access Granted</p>
+      <h2 class="text-3xl sm:text-4xl font-black text-white mb-6">Ready to Claim Your Spot?</h2>
+      <button onclick="goAfterVideo()"
+        class="px-10 py-4 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 active:scale-95 text-white font-black text-xl tracking-wider shadow-[0_0_40px_rgba(236,72,153,0.6)] transition cursor-pointer">
+        ▶ START
+      </button>
+    </div>
+  </section>
 
-      <!-- ===== TAB 1: GALLERY & CELEBRITY MANAGER ===== -->
-      <section id="tab-gallery" class="space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 class="text-2xl font-bold">Celebrity Gallery</h2>
-            <p class="text-zinc-400 text-sm">Add celebrities, paste image/AI pic/video links, and launch games.</p>
-          </div>
-          <button onclick="toggleAddCelebForm()"
-            class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 font-semibold text-sm transition">
-            + Add Celebrity
-          </button>
-        </div>
+  <!-- ===================== 3. CHOOSE ID NAME SCREEN ===================== -->
+  <section id="screen-name" class="hidden flex-1 flex items-center justify-center p-4">
+    <div class="bg-zinc-900/95 border border-zinc-800 rounded-3xl p-8 max-w-md w-full shadow-2xl fade-up">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs font-semibold mb-5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Login Recognized • Spot Held</span>
+      </div>
 
-        <!-- Add Celebrity Form -->
-        <div id="add-celeb-form" class="hidden bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-          <h3 class="font-bold text-lg">Add New Celebrity</h3>
-          <div class="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs text-zinc-400 mb-1">Celebrity Name</label>
-              <input id="celeb-name-input" type="text" placeholder="e.g. Celebrity Name"
-                class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-500" />
-            </div>
-            <div>
-              <label class="block text-xs text-zinc-400 mb-1">Cover Image URL (Direct Image Link)</label>
-              <input id="celeb-cover-input" type="url" placeholder="https://example.com/photo.jpg"
-                class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-500" />
-            </div>
-          </div>
-          <div class="flex gap-2">
-            <button onclick="addCelebrity()" class="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-sm font-semibold">Save Celebrity</button>
-            <button onclick="toggleAddCelebForm()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm">Cancel</button>
-          </div>
-        </div>
+      <h2 class="text-2xl font-black text-white mb-2">Reserve Your Member ID</h2>
+      <p class="text-zinc-400 text-sm mb-1">
+        Signed in as: <span id="name-user-email" class="text-pink-400 font-medium"></span>
+      </p>
+      <p class="text-zinc-400 text-sm mb-6">
+        Your spot on <strong class="text-white">GoonPigs</strong> is reserved. What name do you want for your ID?
+      </p>
 
-        <!-- Celebrity Cards Grid -->
-        <div id="celeb-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
-
-        <!-- Selected Celebrity Media Drawer -->
-        <div id="celeb-detail-panel" class="hidden bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
-            <div class="flex items-center gap-3">
-              <img id="detail-cover" src="" alt="" class="w-12 h-12 rounded-xl object-cover bg-zinc-800" />
-              <div>
-                <h3 id="detail-name" class="text-xl font-bold"></h3>
-                <p id="detail-count" class="text-xs text-zinc-400"></p>
-              </div>
-            </div>
-            <div class="flex gap-2">
-              <button onclick="launchWinnerSession(selectedCelebId)"
-                class="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-90 text-sm font-semibold">
-                Start Edging Timer
-              </button>
-              <button onclick="closeCelebDetail()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm">Close</button>
-            </div>
-          </div>
-
-          <!-- Add Media to This Celebrity -->
-          <div class="grid sm:grid-cols-4 gap-3 bg-zinc-950/70 p-4 rounded-xl border border-zinc-800">
-            <input id="media-url-input" type="url" placeholder="Paste photo, AI image, or .mp4 video URL"
-              class="sm:col-span-2 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-pink-500" />
-            <select id="media-type-input"
-              class="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-pink-500">
-              <option value="photo">Photo</option>
-              <option value="ai">AI Image</option>
-              <option value="video">Video (.mp4 / .webm)</option>
-            </select>
-            <button onclick="addMediaToSelected()" class="px-4 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-sm font-semibold">
-              + Add Media
-            </button>
-          </div>
-
-          <!-- Media Items Grid -->
-          <div id="detail-media-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
-        </div>
-      </section>
-
-      <!-- ===== TAB 2: 1V1 TOURNAMENT BATTLE ===== -->
-      <section id="tab-battle" class="hidden space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 class="text-2xl font-bold">1v1 Tournament Battle</h2>
-            <p class="text-zinc-400 text-sm">Pick your favorite in each matchup. Whoever wins takes the crown!</p>
-          </div>
-          <button onclick="startBattle()" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 font-semibold text-sm">
-            Start / Restart Tournament
-          </button>
-        </div>
-
-        <div id="battle-arena" class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center">
-          <p class="text-zinc-400">Click <strong>Start / Restart Tournament</strong> to begin (requires at least 2 celebrities).</p>
-        </div>
-      </section>
-
-      <!-- ===== TAB 3: SPIN THE WHEEL ===== -->
-      <section id="tab-wheel" class="hidden space-y-6">
+      <div class="space-y-4">
         <div>
-          <h2 class="text-2xl font-bold">Spin the Wheel</h2>
-          <p class="text-zinc-400 text-sm">Let fate pick the winner, then jump straight into the edging timer.</p>
+          <label for="member-name-input" class="block text-xs uppercase tracking-wider text-zinc-400 font-semibold mb-2">
+            Your ID Name
+          </label>
+          <input id="member-name-input" type="text" maxlength="32" placeholder="Enter your ID name..."
+            onkeydown="if(event.key==='Enter') submitMemberName()"
+            class="w-full bg-zinc-950 border border-zinc-700 focus:border-pink-500 rounded-xl px-4 py-3.5 text-white text-base focus:outline-none transition" />
         </div>
 
-        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 flex flex-col items-center gap-6">
-          <div class="relative flex flex-col items-center">
-            <div class="w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[24px] border-t-pink-500 -mb-2 z-10 drop-shadow"></div>
-            <canvas id="wheel-canvas" width="340" height="340" class="max-w-full rounded-full shadow-2xl border-4 border-zinc-800"></canvas>
-          </div>
-
-          <button id="spin-btn" onclick="spinWheel()"
-            class="px-8 py-3 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-90 font-bold text-base shadow-lg transition">
-            SPIN THE WHEEL
-          </button>
-
-          <div id="wheel-result" class="hidden text-center space-y-3 bg-zinc-950 border border-pink-500/40 rounded-2xl p-5 w-full max-w-md">
-            <div class="text-xs uppercase tracking-widest text-pink-400 font-bold">Winner</div>
-            <div id="wheel-winner-name" class="text-2xl font-extrabold"></div>
-            <button id="wheel-start-session-btn"
-              class="px-6 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 font-semibold text-sm">
-              Launch Winner Edging Timer
-            </button>
-          </div>
-        </div>
-      </section>
-
-    </main>
-  </div>
-
-  <!-- ===================== WINNER / EDGING TIMER MODAL ===================== -->
-  <div id="winner-modal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col">
-    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-zinc-900 border-b border-zinc-800">
-      <div>
-        <span class="text-xs uppercase tracking-widest text-pink-400 font-bold">Winner Mode</span>
-        <h3 id="session-celeb-name" class="text-lg font-extrabold leading-tight"></h3>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <label class="text-zinc-400">Duration:</label>
-        <select id="timer-duration" onchange="resetEdgingTimer()" class="bg-zinc-800 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white">
-          <option value="180">3 min</option>
-          <option value="300" selected>5 min</option>
-          <option value="600">10 min</option>
-          <option value="900">15 min</option>
-        </select>
-
-        <label class="text-zinc-400 ml-2">Slideshow:</label>
-        <select id="slideshow-speed" onchange="restartSlideshow()" class="bg-zinc-800 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white">
-          <option value="0">Manual</option>
-          <option value="5000" selected>Every 5s</option>
-          <option value="10000">Every 10s</option>
-          <option value="15000">Every 15s</option>
-        </select>
-
-        <button onclick="closeWinnerSession()" class="ml-2 px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 font-semibold text-white">
-          Exit
+        <button id="save-name-btn" onclick="submitMemberName()"
+          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-90 font-bold text-white text-base shadow-lg transition cursor-pointer">
+          Write My Name in the Book
         </button>
+
+        <p id="name-error" class="hidden text-red-400 text-xs"></p>
       </div>
     </div>
+  </section>
 
-    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
-      <div class="flex-1 relative flex items-center justify-center bg-black p-4 overflow-hidden">
-        <div id="session-media-container" class="w-full h-full flex items-center justify-center"></div>
+  <!-- ===================== 4. NOTEBOOK (KHATA) & UNDER CONSTRUCTION SCREEN ===================== -->
+  <section id="screen-notebook" class="hidden flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
+    <div class="max-w-2xl w-full space-y-6 fade-up">
 
-        <button onclick="prevSessionMedia()" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700 flex items-center justify-center text-lg">
-          ←
-        </button>
-        <button onclick="nextSessionMedia()" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700 flex items-center justify-center text-lg">
-          →
-        </button>
-        <div id="session-media-counter" class="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-zinc-900/85 text-xs text-zinc-300 border border-zinc-800"></div>
+      <!-- Status Banner: Website Under Construction -->
+      <div class="bg-zinc-900 border border-pink-500/40 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg font-black">
+            !
+          </div>
+          <div>
+            <div class="text-sm font-bold text-white">Website Under Construction</div>
+            <div class="text-xs text-zinc-400">Your login is recognized and your spot is locked in. Full site launching soon!</div>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-pink-600/20 border border-pink-500/40 text-pink-300 text-xs font-bold uppercase tracking-wider">
+          Early Member
+        </span>
       </div>
 
-      <div class="lg:w-80 bg-zinc-900 border-t lg:border-t-0 lg:border-l border-zinc-800 p-6 flex flex-col items-center justify-center gap-5">
-        <div class="text-xs uppercase tracking-widest text-zinc-400">Edging Timer</div>
-        <div id="timer-display" class="text-5xl font-black font-mono tracking-wider text-white">05:00</div>
-
-        <div id="cue-box" class="w-full rounded-2xl p-4 text-center border border-zinc-700 bg-zinc-950 transition">
-          <div class="text-[11px] uppercase tracking-widest text-zinc-400 mb-1">Current Cue</div>
-          <div id="cue-text" class="text-xl font-extrabold text-pink-400">READY</div>
-          <div id="cue-countdown" class="text-xs text-zinc-400 mt-1">Press Start to begin</div>
+      <!-- The Notebook (Khata) Page -->
+      <div class="notebook-page rounded-2xl p-6 sm:p-10 pl-14 sm:pl-16 text-zinc-900 relative overflow-hidden">
+        <!-- Red Recognized Stamp -->
+        <div class="stamp-anim absolute top-5 right-5 border-2 border-emerald-700 text-emerald-800 px-3 py-1.5 rounded-lg text-center bg-emerald-50/70">
+          <div class="text-[10px] font-black uppercase tracking-widest leading-none">Login Recognized</div>
+          <div class="text-xs font-extrabold uppercase tracking-wider mt-0.5">Spot Reserved ✓</div>
         </div>
 
-        <div class="flex gap-2 w-full">
-          <button id="timer-toggle-btn" onclick="toggleEdgingTimer()"
-            class="flex-1 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 font-bold text-sm transition">
-            Start
-          </button>
-          <button onclick="resetEdgingTimer()"
-            class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 font-semibold text-sm transition">
-            Reset
-          </button>
+        <!-- Notebook Header -->
+        <div class="mb-6 pr-28">
+          <div class="text-xs uppercase tracking-[0.2em] text-zinc-500 font-bold">Official Register</div>
+          <h2 class="handwriting text-4xl sm:text-5xl font-bold text-zinc-900 leading-tight">
+            GoonPigs Guestbook
+          </h2>
+        </div>
+
+        <!-- User's Own Written Entry -->
+        <div class="space-y-4 pb-6 border-b-2 border-dashed border-zinc-400/60">
+          <div class="handwriting text-2xl sm:text-3xl text-blue-900 leading-9">
+            <span class="text-zinc-500 text-xl">Member ID:</span>
+            <span id="book-my-name" class="font-bold underline decoration-pink-500 decoration-2 underline-offset-4 ml-1"></span>
+          </div>
+
+          <div class="text-sm text-zinc-700 leading-9">
+            <span class="font-semibold text-zinc-500">Account Recognized:</span>
+            <span id="book-my-email" class="font-mono text-xs sm:text-sm text-zinc-900 bg-amber-100/80 px-2 py-0.5 rounded ml-1"></span>
+          </div>
+
+          <div class="handwriting text-xl sm:text-2xl text-zinc-700 leading-9">
+            “Spot officially reserved on <span id="book-my-date" class="font-bold text-zinc-900"></span>. Waiting for GoonPigs to launch!”
+          </div>
+        </div>
+
+        <!-- All Registered Members List in Notebook -->
+        <div class="mt-6">
+          <div class="text-xs uppercase tracking-widest text-zinc-500 font-bold mb-3">
+            Names Written in This Book (<span id="book-total-count">1</span>)
+          </div>
+          <ul id="book-entries-list" class="space-y-1"></ul>
         </div>
       </div>
+
+      <!-- Footer Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-500 px-1">
+        <span>GoonPigs • Building in progress...</span>
+        <div class="flex gap-3">
+          <button onclick="replayIntro()" class="text-zinc-400 hover:text-white underline cursor-pointer">Replay Video</button>
+          <button onclick="changeMyName()" class="text-zinc-400 hover:text-white underline cursor-pointer">Change ID Name</button>
+          <button onclick="logout()" class="text-red-400 hover:text-red-300 underline cursor-pointer">Logout</button>
+        </div>
+      </div>
+
     </div>
-  </div>
+  </section>
 
-  <!-- ===================== JAVASCRIPT (ZERO EXTERNAL LIB NEEDED FOR AUTH) ===================== -->
+  <!-- ===================== SCRIPT ===================== -->
   <script>
     const SUPABASE_URL = 'https://xbrcsyigatuapvveotlw.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_aJ2dnn349ZizitPRYNjScA_GOtNzrRc';
-    const TOKEN_KEY = 'goonpigs_access_token';
-    const EMAIL_KEY = 'goonpigs_user_email';
+
+    const TOKEN_KEY = 'gp_access_token';
+    const EMAIL_KEY = 'gp_user_email';
+    const NAME_KEY  = 'gp_member_name';
+    const DATE_KEY  = 'gp_member_date';
+    const LIST_KEY  = 'gp_local_members';
+
+    let currentToken = '';
+    let currentEmail = '';
+    let videoLocked = false;
+
+    // Block keyboard skipping while intro video plays
+    window.addEventListener('keydown', function (e) {
+      if (!videoLocked) return;
+      const blocked = [' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'k', 'K', 'm', 'M', 'f', 'F', 'Escape'];
+      if (blocked.includes(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    function showOnly(screenId) {
+      ['screen-login', 'screen-video', 'screen-name', 'screen-notebook'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== screenId);
+      });
+    }
 
     function showAuthError(msg) {
       const el = document.getElementById('auth-error');
@@ -290,89 +258,15 @@
       el.classList.remove('hidden');
     }
 
-    function parseJwtPayload(token) {
+    function parseJwt(token) {
       try {
-        const part = token.split('.')[1];
-        if (!part) return null;
-        const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
-        const json = decodeURIComponent(atob(base64).split('').map(c =>
-          '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
-        ).join(''));
-        return JSON.parse(json);
+        let base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (base64.length % 4) base64 += '=';
+        return JSON.parse(atob(base64));
       } catch (e) {
         return null;
       }
     }
-
-    function enterApp(email) {
-      document.getElementById('user-email').textContent = email || 'Signed in';
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('app-screen').classList.remove('hidden');
-      renderCelebrities();
-      drawWheel();
-      showTab('gallery');
-    }
-
-    async function logout() {
-      const token = localStorage.getItem(TOKEN_KEY);
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(EMAIL_KEY);
-      closeWinnerSession();
-      document.getElementById('app-screen').classList.add('hidden');
-      document.getElementById('login-screen').classList.remove('hidden');
-
-      if (token) {
-        try {
-          await fetch(SUPABASE_URL + '/auth/v1/logout', {
-            method: 'POST',
-            headers: {
-              'apikey': SUPABASE_KEY,
-              'Authorization': 'Bearer ' + token
-            }
-          });
-        } catch (_) {}
-      }
-    }
-
-    // ===== NAVIGATION TABS =====
-    function showTab(tabName) {
-      ['gallery', 'battle', 'wheel'].forEach(t => {
-        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tabName);
-        const navBtn = document.getElementById('nav-' + t);
-        if (t === tabName) {
-          navBtn.classList.add('tab-active');
-          navBtn.classList.remove('bg-zinc-800');
-        } else {
-          navBtn.classList.remove('tab-active');
-          navBtn.classList.add('bg-zinc-800');
-        }
-      });
-      if (tabName === 'wheel') drawWheel();
-    }
-
-    // ===== DATA STORAGE =====
-    const STORAGE_KEY = 'goonpigs_celebrities_v1';
-    let celebrities = [];
-    let selectedCelebId = null;
-
-    function loadData() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        celebrities = raw ? JSON.parse(raw) : [];
-      } catch (e) {
-        celebrities = [];
-      }
-    }
-
-    function saveData() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(celebrities));
-      } catch (e) {
-        alert('Browser storage is full! Use external links instead of huge files.');
-      }
-    }
-
-    loadData();
 
     function escapeHtml(str) {
       return String(str)
@@ -383,531 +277,315 @@
         .replace(/'/g, ''');
     }
 
-    // ===== GALLERY & CELEBRITIES =====
-    function toggleAddCelebForm() {
-      document.getElementById('add-celeb-form').classList.toggle('hidden');
-    }
+    // ===== INTRO VIDEO LOGIC =====
+    function startIntroVideo() {
+      showOnly('screen-video');
+      videoLocked = true;
 
-    function addCelebrity() {
-      const nameInput = document.getElementById('celeb-name-input');
-      const coverInput = document.getElementById('celeb-cover-input');
-      const name = nameInput.value.trim();
-      const cover = coverInput.value.trim();
+      const video = document.getElementById('intro-video');
+      const blocker = document.getElementById('video-blocker');
+      const unmuteBtn = document.getElementById('unmute-btn');
+      const missingMsg = document.getElementById('video-missing-msg');
+      const endOverlay = document.getElementById('video-end-overlay');
 
-      if (!name) {
-        alert('Please enter a celebrity name.');
-        return;
-      }
+      blocker.classList.remove('hidden');
+      unmuteBtn.classList.add('hidden');
+      missingMsg.classList.add('hidden');
+      endOverlay.classList.add('hidden');
 
-      const newCeleb = {
-        id: 'c_' + Date.now(),
-        name,
-        cover: cover || 'https://placehold.co/600x600/18181b/f472b6?text=' + encodeURIComponent(name),
-        media: cover ? [{ id: 'm_' + Date.now(), url: cover, type: 'photo' }] : []
+      video.currentTime = 0;
+      video.muted = false;
+
+      video.onended = function () {
+        videoLocked = false;
+        blocker.classList.add('hidden');
+        unmuteBtn.classList.add('hidden');
+        endOverlay.classList.remove('hidden');
       };
 
-      celebrities.unshift(newCeleb);
-      saveData();
+      video.onerror = function () {
+        videoLocked = false;
+        blocker.classList.add('hidden');
+        unmuteBtn.classList.add('hidden');
+        missingMsg.classList.remove('hidden');
+        setTimeout(() => {
+          endOverlay.classList.remove('hidden');
+        }, 2500);
+      };
 
-      nameInput.value = '';
-      coverInput.value = '';
-      toggleAddCelebForm();
-      renderCelebrities();
-      drawWheel();
-    }
-
-    function deleteCelebrity(id, event) {
-      event.stopPropagation();
-      if (!confirm('Delete this celebrity and all their media?')) return;
-      celebrities = celebrities.filter(c => c.id !== id);
-      if (selectedCelebId === id) closeCelebDetail();
-      saveData();
-      renderCelebrities();
-      drawWheel();
-    }
-
-    function renderCelebrities() {
-      const grid = document.getElementById('celeb-grid');
-      if (celebrities.length === 0) {
-        grid.innerHTML = `
-          <div class="col-span-full bg-zinc-900/60 border border-dashed border-zinc-800 rounded-2xl p-10 text-center">
-            <p class="text-zinc-300 font-semibold mb-1">No celebrities added yet</p>
-            <p class="text-zinc-500 text-sm">Click <strong>+ Add Celebrity</strong> above to add your first celebrity and start playing games.</p>
-          </div>`;
-        return;
-      }
-
-      grid.innerHTML = celebrities.map(c => `
-        <div onclick="openCelebDetail('${c.id}')"
-          class="group cursor-pointer bg-zinc-900 border border-zinc-800 hover:border-pink-500/60 rounded-2xl overflow-hidden transition shadow-lg">
-          <div class="aspect-[4/3] bg-zinc-950 overflow-hidden relative">
-            <img src="${escapeHtml(c.cover)}" alt="${escapeHtml(c.name)}"
-              onerror="this.src='https://placehold.co/600x450/18181b/f472b6?text=No+Image'"
-              class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/70 text-xs text-zinc-200 backdrop-blur">
-              ${c.media.length} items
-            </span>
-          </div>
-          <div class="p-4 flex items-center justify-between gap-2">
-            <h3 class="font-bold text-base truncate">${escapeHtml(c.name)}</h3>
-            <button onclick="deleteCelebrity('${c.id}', event)"
-              class="text-xs px-2.5 py-1 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20">
-              Delete
-            </button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function openCelebDetail(id) {
-      selectedCelebId = id;
-      const celeb = celebrities.find(c => c.id === id);
-      if (!celeb) return;
-
-      document.getElementById('detail-cover').src = celeb.cover;
-      document.getElementById('detail-name').textContent = celeb.name;
-      document.getElementById('detail-count').textContent = `${celeb.media.length} media item(s)`;
-      document.getElementById('celeb-detail-panel').classList.remove('hidden');
-
-      renderSelectedMedia(celeb);
-      document.getElementById('celeb-detail-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    function closeCelebDetail() {
-      selectedCelebId = null;
-      document.getElementById('celeb-detail-panel').classList.add('hidden');
-    }
-
-    function addMediaToSelected() {
-      const celeb = celebrities.find(c => c.id === selectedCelebId);
-      if (!celeb) return;
-
-      const urlInput = document.getElementById('media-url-input');
-      const typeInput = document.getElementById('media-type-input');
-      const url = urlInput.value.trim();
-      const type = typeInput.value;
-
-      if (!url) {
-        alert('Please paste a valid image or video URL.');
-        return;
-      }
-
-      celeb.media.unshift({ id: 'm_' + Date.now(), url, type });
-      saveData();
-      urlInput.value = '';
-      renderCelebrities();
-      openCelebDetail(celeb.id);
-    }
-
-    function deleteMediaItem(mediaId) {
-      const celeb = celebrities.find(c => c.id === selectedCelebId);
-      if (!celeb) return;
-      celeb.media = celeb.media.filter(m => m.id !== mediaId);
-      saveData();
-      renderCelebrities();
-      openCelebDetail(celeb.id);
-    }
-
-    function renderSelectedMedia(celeb) {
-      const grid = document.getElementById('detail-media-grid');
-      if (celeb.media.length === 0) {
-        grid.innerHTML = `<p class="col-span-full text-zinc-500 text-sm text-center py-6">No media added yet. Paste a link above to add photos, AI images, or videos.</p>`;
-        return;
-      }
-
-      grid.innerHTML = celeb.media.map(m => `
-        <div class="relative bg-zinc-950 border border-zinc-800 rounded-xl overflow-hidden group">
-          <div class="aspect-square flex items-center justify-center overflow-hidden">
-            ${m.type === 'video'
-              ? `<video src="${escapeHtml(m.url)}" controls muted playsinline class="w-full h-full object-cover"></video>`
-              : `<img src="${escapeHtml(m.url)}" alt="" onerror="this.src='https://placehold.co/400x400/18181b/f472b6?text=Broken+Link'" class="w-full h-full object-cover" />`
-            }
-          </div>
-          <div class="p-2 flex items-center justify-between text-[11px] bg-zinc-900">
-            <span class="uppercase font-semibold text-pink-400">${escapeHtml(m.type)}</span>
-            <button onclick="deleteMediaItem('${m.id}')" class="text-red-400 hover:underline">Remove</button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    // ===== 1V1 TOURNAMENT BATTLE =====
-    let battleRound = 1;
-    let battleQueue = [];
-    let battleNextRound = [];
-    let currentPair = [];
-
-    function startBattle() {
-      const arena = document.getElementById('battle-arena');
-      if (celebrities.length < 2) {
-        arena.innerHTML = `<p class="text-amber-400 font-medium">Add at least 2 celebrities in the Gallery first to start a 1v1 Battle!</p>`;
-        return;
-      }
-
-      battleRound = 1;
-      battleQueue = [...celebrities].sort(() => Math.random() - 0.5);
-      battleNextRound = [];
-      nextBattleMatch();
-    }
-
-    function nextBattleMatch() {
-      const arena = document.getElementById('battle-arena');
-
-      if (battleQueue.length === 1) {
-        battleNextRound.push(battleQueue.pop());
-      }
-
-      if (battleQueue.length === 0) {
-        if (battleNextRound.length === 1) {
-          const champ = battleNextRound[0];
-          arena.innerHTML = `
-            <div class="max-w-md mx-auto space-y-5 py-4">
-              <div class="inline-block px-3 py-1 rounded-full bg-pink-600/20 text-pink-400 text-xs font-bold uppercase tracking-widest">
-                Tournament Champion
-              </div>
-              <img src="${escapeHtml(champ.cover)}" alt="${escapeHtml(champ.name)}"
-                class="w-60 h-60 mx-auto object-cover rounded-2xl border-4 border-pink-500 glow-pink" />
-              <h3 class="text-3xl font-black">${escapeHtml(champ.name)}</h3>
-              <div class="flex flex-wrap justify-center gap-3">
-                <button onclick="launchWinnerSession('${champ.id}')"
-                  class="px-6 py-3 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-90 font-bold text-sm">
-                  Start Winner Edging Timer
-                </button>
-                <button onclick="startBattle()" class="px-5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold">
-                  Play Again
-                </button>
-              </div>
-            </div>`;
-          return;
+      // Prevent pausing via OS media keys while locked
+      video.onpause = function () {
+        if (videoLocked && !video.ended) {
+          video.play().catch(() => {});
         }
-        battleQueue = battleNextRound.sort(() => Math.random() - 0.5);
-        battleNextRound = [];
-        battleRound++;
+      };
+
+      // Try autoplay with sound first; fallback to muted + Unmute button if browser blocks sound
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          video.muted = true;
+          video.play().then(() => {
+            unmuteBtn.classList.remove('hidden');
+          }).catch(() => {
+            // If autoplay is completely blocked, show START button
+            videoLocked = false;
+            blocker.classList.add('hidden');
+            endOverlay.classList.remove('hidden');
+          });
+        });
       }
-
-      const a = battleQueue.shift();
-      const b = battleQueue.shift();
-      currentPair = [a, b];
-
-      arena.innerHTML = `
-        <div class="mb-5">
-          <span class="px-3 py-1 rounded-full bg-zinc-800 text-xs font-bold text-pink-400 uppercase tracking-wider">
-            Round ${battleRound} • Pick Your Winner
-          </span>
-        </div>
-        <div class="grid sm:grid-cols-2 gap-6 max-w-3xl mx-auto">
-          ${[a, b].map((c, idx) => `
-            <div onclick="pickBattleWinner(${idx})"
-              class="cursor-pointer group bg-zinc-950 border-2 border-zinc-800 hover:border-pink-500 rounded-2xl overflow-hidden transition transform hover:-translate-y-1">
-              <div class="aspect-square overflow-hidden bg-zinc-900">
-                <img src="${escapeHtml(c.cover)}" alt="${escapeHtml(c.name)}"
-                  onerror="this.src='https://placehold.co/500x500/18181b/f472b6?text=No+Image'"
-                  class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-              </div>
-              <div class="p-4">
-                <div class="text-xl font-extrabold">${escapeHtml(c.name)}</div>
-                <div class="text-xs text-pink-400 mt-1 font-semibold">Click to Vote</div>
-              </div>
-            </div>
-          `).join('')}
-        </div>`;
     }
 
-    function pickBattleWinner(index) {
-      if (!currentPair[index]) return;
-      battleNextRound.push(currentPair[index]);
-      nextBattleMatch();
+    function unmuteIntroVideo() {
+      const video = document.getElementById('intro-video');
+      video.muted = false;
+      document.getElementById('unmute-btn').classList.add('hidden');
     }
 
-    // ===== SPIN THE WHEEL =====
-    let wheelAngle = 0;
-    let isSpinning = false;
-    const wheelColors = ['#db2777', '#7c3aed', '#2563eb', '#059669', '#d97706', '#dc2626', '#9333ea', '#0891b2'];
+    function replayIntro() {
+      startIntroVideo();
+    }
 
-    function drawWheel() {
-      const canvas = document.getElementById('wheel-canvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const cx = canvas.width / 2;
-      const cy = canvas.height / 2;
-      const radius = cx - 6;
+    async function goAfterVideo() {
+      const video = document.getElementById('intro-video');
+      video.pause();
+      videoLocked = false;
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      if (celebrities.length === 0) {
-        ctx.fillStyle = '#18181b';
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-        ctx.fill();
-        ctx.fillStyle = '#a1a1aa';
-        ctx.font = 'bold 15px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('Add celebrities in Gallery first', cx, cy);
+      // Check if user already chose a name (cloud first, then local)
+      const existing = await fetchMyCloudMember();
+      if (existing && existing.display_name) {
+        localStorage.setItem(NAME_KEY, existing.display_name);
+        localStorage.setItem(DATE_KEY, existing.created_at || new Date().toISOString());
+        openNotebook(existing.display_name, existing.created_at);
         return;
       }
 
-      const sliceAngle = (2 * Math.PI) / celebrities.length;
-
-      celebrities.forEach((c, i) => {
-        const start = wheelAngle + i * sliceAngle;
-        const end = start + sliceAngle;
-
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, radius, start, end);
-        ctx.closePath();
-        ctx.fillStyle = wheelColors[i % wheelColors.length];
-        ctx.fill();
-        ctx.strokeStyle = '#09090b';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(start + sliceAngle / 2);
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 14px sans-serif';
-        const label = c.name.length > 14 ? c.name.slice(0, 13) + '…' : c.name;
-        ctx.fillText(label, radius - 16, 5);
-        ctx.restore();
-      });
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, 22, 0, 2 * Math.PI);
-      ctx.fillStyle = '#09090b';
-      ctx.fill();
-      ctx.strokeStyle = '#ec4899';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-    }
-
-    function spinWheel() {
-      if (isSpinning) return;
-      if (celebrities.length < 2) {
-        alert('Add at least 2 celebrities in the Gallery to spin the wheel!');
+      const savedName = localStorage.getItem(NAME_KEY);
+      if (savedName) {
+        openNotebook(savedName, localStorage.getItem(DATE_KEY));
         return;
       }
 
-      isSpinning = true;
-      document.getElementById('wheel-result').classList.add('hidden');
-
-      const startAngle = wheelAngle;
-      const extraRotation = (Math.PI * 2) * (5 + Math.random() * 4) + Math.random() * Math.PI * 2;
-      const duration = 4000;
-      const startTime = performance.now();
-
-      function animate(now) {
-        const elapsed = now - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        wheelAngle = startAngle + extraRotation * eased;
-        drawWheel();
-
-        if (progress < 1) {
-          requestAnimationFrame(animate);
-        } else {
-          isSpinning = false;
-          const sliceAngle = (2 * Math.PI) / celebrities.length;
-          const normalized = ((wheelAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-          const pointerAngle = (1.5 * Math.PI - normalized + 2 * Math.PI) % (2 * Math.PI);
-          const winnerIndex = Math.floor(pointerAngle / sliceAngle) % celebrities.length;
-          const winner = celebrities[winnerIndex];
-
-          document.getElementById('wheel-winner-name').textContent = winner.name;
-          document.getElementById('wheel-start-session-btn').onclick = () => launchWinnerSession(winner.id);
-          document.getElementById('wheel-result').classList.remove('hidden');
-        }
-      }
-
-      requestAnimationFrame(animate);
+      document.getElementById('name-user-email').textContent = currentEmail || 'Google User';
+      document.getElementById('member-name-input').value = '';
+      showOnly('screen-name');
+      document.getElementById('member-name-input').focus();
     }
 
-    // ===== WINNER MODE & EDGING TIMER =====
-    let sessionMedia = [];
-    let sessionIndex = 0;
-    let slideshowTimer = null;
-
-    let timerRemaining = 300;
-    let timerRunning = false;
-    let timerInterval = null;
-    let cueRemaining = 0;
-
-    const CUES = [
-      { label: 'SLOW & STEADY', color: 'text-emerald-400', border: 'border-emerald-500/60', min: 12, max: 22 },
-      { label: 'SPEED UP', color: 'text-amber-400', border: 'border-amber-500/60', min: 10, max: 18 },
-      { label: 'FAST / EDGE!', color: 'text-pink-400', border: 'border-pink-500/70', min: 8, max: 14 },
-      { label: 'HANDS OFF / STOP', color: 'text-red-400', border: 'border-red-500/70', min: 6, max: 12 }
-    ];
-
-    function launchWinnerSession(celebId) {
-      const celeb = celebrities.find(c => c.id === celebId);
-      if (!celeb) return;
-
-      document.getElementById('session-celeb-name').textContent = celeb.name;
-      sessionMedia = celeb.media.length > 0
-        ? celeb.media
-        : [{ url: celeb.cover, type: 'photo' }];
-      sessionIndex = 0;
-
-      document.getElementById('winner-modal').classList.remove('hidden');
-      renderSessionMedia();
-      resetEdgingTimer();
-      restartSlideshow();
+    function changeMyName() {
+      document.getElementById('name-user-email').textContent = currentEmail || 'Google User';
+      document.getElementById('member-name-input').value = localStorage.getItem(NAME_KEY) || '';
+      showOnly('screen-name');
+      document.getElementById('member-name-input').focus();
     }
 
-    function closeWinnerSession() {
-      stopEdgingTimer();
-      if (slideshowTimer) clearInterval(slideshowTimer);
-      slideshowTimer = null;
-      document.getElementById('winner-modal').classList.add('hidden');
-    }
-
-    function renderSessionMedia() {
-      const container = document.getElementById('session-media-container');
-      const item = sessionMedia[sessionIndex];
-      if (!item) return;
-
-      if (item.type === 'video') {
-        container.innerHTML = `<video src="${escapeHtml(item.url)}" controls autoplay loop playsinline class="max-h-full max-w-full rounded-xl"></video>`;
-      } else {
-        container.innerHTML = `<img src="${escapeHtml(item.url)}" alt="" class="max-h-full max-w-full object-contain rounded-xl" />`;
-      }
-
-      document.getElementById('session-media-counter').textContent = `${sessionIndex + 1} / ${sessionMedia.length}`;
-    }
-
-    function nextSessionMedia() {
-      if (sessionMedia.length <= 1) return;
-      sessionIndex = (sessionIndex + 1) % sessionMedia.length;
-      renderSessionMedia();
-    }
-
-    function prevSessionMedia() {
-      if (sessionMedia.length <= 1) return;
-      sessionIndex = (sessionIndex - 1 + sessionMedia.length) % sessionMedia.length;
-      renderSessionMedia();
-    }
-
-    function restartSlideshow() {
-      if (slideshowTimer) clearInterval(slideshowTimer);
-      slideshowTimer = null;
-      const ms = parseInt(document.getElementById('slideshow-speed').value, 10);
-      if (ms > 0 && sessionMedia.length > 1) {
-        slideshowTimer = setInterval(nextSessionMedia, ms);
-      }
-    }
-
-    function formatTime(sec) {
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      return `${m}:${s}`;
-    }
-
-    function pickNextCue() {
-      const cue = CUES[Math.floor(Math.random() * CUES.length)];
-      cueRemaining = Math.floor(Math.random() * (cue.max - cue.min + 1)) + cue.min;
-      const box = document.getElementById('cue-box');
-      const txt = document.getElementById('cue-text');
-      box.className = `w-full rounded-2xl p-4 text-center border bg-zinc-950 transition ${cue.border}`;
-      txt.className = `text-xl font-extrabold ${cue.color}`;
-      txt.textContent = cue.label;
-      document.getElementById('cue-countdown').textContent = `Next change in ${cueRemaining}s`;
-    }
-
-    function resetEdgingTimer() {
-      stopEdgingTimer();
-      timerRemaining = parseInt(document.getElementById('timer-duration').value, 10);
-      cueRemaining = 0;
-      document.getElementById('timer-display').textContent = formatTime(timerRemaining);
-      document.getElementById('cue-box').className = 'w-full rounded-2xl p-4 text-center border border-zinc-700 bg-zinc-950';
-      document.getElementById('cue-text').className = 'text-xl font-extrabold text-pink-400';
-      document.getElementById('cue-text').textContent = 'READY';
-      document.getElementById('cue-countdown').textContent = 'Press Start to begin';
-    }
-
-    function stopEdgingTimer() {
-      timerRunning = false;
-      if (timerInterval) clearInterval(timerInterval);
-      timerInterval = null;
-      document.getElementById('timer-toggle-btn').textContent = 'Start';
-    }
-
-    function toggleEdgingTimer() {
-      if (timerRunning) {
-        stopEdgingTimer();
-        return;
-      }
-      if (timerRemaining <= 0) resetEdgingTimer();
-
-      timerRunning = true;
-      document.getElementById('timer-toggle-btn').textContent = 'Pause';
-      if (cueRemaining <= 0) pickNextCue();
-
-      timerInterval = setInterval(() => {
-        timerRemaining--;
-        cueRemaining--;
-        document.getElementById('timer-display').textContent = formatTime(Math.max(timerRemaining, 0));
-
-        if (timerRemaining <= 0) {
-          stopEdgingTimer();
-          document.getElementById('cue-text').className = 'text-xl font-extrabold text-purple-400';
-          document.getElementById('cue-text').textContent = 'SESSION COMPLETE!';
-          document.getElementById('cue-countdown').textContent = 'Time is up';
-          return;
-        }
-
-        if (cueRemaining <= 0) {
-          pickNextCue();
-        } else {
-          document.getElementById('cue-countdown').textContent = `Next change in ${cueRemaining}s`;
-        }
-      }, 1000);
-    }
-
-    // ===== INIT AUTH ON PAGE LOAD =====
-    (async function initAuth() {
+    // ===== SAVE & LOAD MEMBER NAMES (SUPABASE + LOCAL FALLBACK) =====
+    async function fetchMyCloudMember() {
+      if (!currentEmail || !currentToken) return null;
       try {
-        const searchParams = new URLSearchParams(window.location.search);
-        const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
-        const hashParams = new URLSearchParams(hashStr);
-
-        // Check if Supabase/Google returned an error
-        const errDesc = hashParams.get('error_description') || searchParams.get('error_description') || hashParams.get('error') || searchParams.get('error');
-        if (errDesc) {
-          showAuthError('Login error: ' + errDesc);
-          window.history.replaceState({}, document.title, window.location.pathname);
-          return;
-        }
-
-        // Handle return from Google Login (#access_token=...)
-        const hashToken = hashParams.get('access_token');
-        if (hashToken) {
-          localStorage.setItem(TOKEN_KEY, hashToken);
-          const payload = parseJwtPayload(hashToken);
-          const email = (payload && payload.email) ? payload.email : '';
-          if (email) localStorage.setItem(EMAIL_KEY, email);
-          window.history.replaceState({}, document.title, window.location.pathname);
-          enterApp(email || 'Signed in');
-          return;
-        }
-
-        // Keep user logged in on refresh
-        const savedToken = localStorage.getItem(TOKEN_KEY);
-        if (savedToken) {
-          const payload = parseJwtPayload(savedToken);
-          const nowSec = Math.floor(Date.now() / 1000);
-          if (payload && payload.exp && payload.exp > nowSec) {
-            enterApp(payload.email || localStorage.getItem(EMAIL_KEY) || 'Signed in');
-            return;
+        const url = SUPABASE_URL + '/rest/v1/members?email=eq.' + encodeURIComponent(currentEmail) + '&select=*';
+        const res = await fetch(url, {
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': 'Bearer ' + currentToken
           }
-          localStorage.removeItem(TOKEN_KEY);
-          localStorage.removeItem(EMAIL_KEY);
-        }
+        });
+        if (!res.ok) return null;
+        const rows = await res.json();
+        return rows && rows.length > 0 ? rows[0] : null;
       } catch (e) {
-        showAuthError('Error: ' + e.message);
+        return null;
       }
-    })();
+    }
+
+    async function saveCloudMember(displayName) {
+      if (!currentEmail || !currentToken) return false;
+      try {
+        const res = await fetch(SUPABASE_URL + '/rest/v1/members?on_conflict=email', {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': 'Bearer ' + currentToken,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify({
+            email: currentEmail,
+            display_name: displayName
+          })
+        });
+        return res.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function fetchAllCloudMembers() {
+      if (!currentToken) return null;
+      try {
+        const res = await fetch(SUPABASE_URL + '/rest/v1/members?select=display_name,created_at&order=created_at.asc', {
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': 'Bearer ' + currentToken
+          }
+        });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveLocalMember(displayName, isoDate) {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(LIST_KEY) || '[]'); } catch (e) {}
+      const idx = list.findIndex(m => m.email === currentEmail);
+      if (idx >= 0) {
+        list[idx].display_name = displayName;
+      } else {
+        list.push({ email: currentEmail, display_name: displayName, created_at: isoDate });
+      }
+      localStorage.setItem(LIST_KEY, JSON.stringify(list));
+    }
+
+    async function submitMemberName() {
+      const input = document.getElementById('member-name-input');
+      const errEl = document.getElementById('name-error');
+      const btn = document.getElementById('save-name-btn');
+      const name = input.value.trim();
+
+      if (name.length < 2) {
+        errEl.textContent = 'Please enter a name (at least 2 characters).';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Writing in the book...';
+
+      const nowIso = new Date().toISOString();
+      localStorage.setItem(NAME_KEY, name);
+      localStorage.setItem(DATE_KEY, nowIso);
+      saveLocalMember(name, nowIso);
+
+      // Save to Supabase database if table exists
+      await saveCloudMember(name);
+
+      btn.disabled = false;
+      btn.textContent = 'Write My Name in the Book';
+      openNotebook(name, nowIso);
+    }
+
+    async function openNotebook(myName, isoDate) {
+      showOnly('screen-notebook');
+
+      const d = isoDate ? new Date(isoDate) : new Date();
+      const formattedDate = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+      document.getElementById('book-my-name').textContent = myName;
+      document.getElementById('book-my-email').textContent = currentEmail || 'Verified Google Account';
+      document.getElementById('book-my-date').textContent = formattedDate;
+
+      // Try loading all friends' names from Supabase; fallback to local list
+      let entries = await fetchAllCloudMembers();
+      if (!entries || entries.length === 0) {
+        try { entries = JSON.parse(localStorage.getItem(LIST_KEY) || '[]'); } catch (e) { entries = []; }
+        if (entries.length === 0) {
+          entries = [{ display_name: myName, created_at: d.toISOString() }];
+        }
+      }
+
+      document.getElementById('book-total-count').textContent = entries.length;
+      const ul = document.getElementById('book-entries-list');
+      ul.innerHTML = entries.map((item, i) => {
+        const dt = item.created_at ? new Date(item.created_at).toLocaleDateString() : formattedDate;
+        return `
+          <li class="flex items-center justify-between text-zinc-800 leading-9 border-b border-blue-200/60">
+            <span class="handwriting text-2xl font-bold">
+              <span class="text-zinc-400 text-lg mr-2">#${String(i + 1).padStart(2, '0')}</span>
+              ${escapeHtml(item.display_name)}
+            </span>
+            <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+              Recognized • ${escapeHtml(dt)}
+            </span>
+          </li>`;
+      }).join('');
+    }
+
+    function logout() {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(EMAIL_KEY);
+      localStorage.removeItem(NAME_KEY);
+      localStorage.removeItem(DATE_KEY);
+      currentToken = '';
+      currentEmail = '';
+      videoLocked = false;
+      const video = document.getElementById('intro-video');
+      if (video) video.pause();
+      showOnly('screen-login');
+    }
+
+    // ===== HANDLE GOOGLE LOGIN TOKEN ON LOAD =====
+    async function handleAuthOnLoad() {
+      const hashStr = window.location.hash.replace(/^#/, '');
+      const hashParams = new URLSearchParams(hashStr);
+      const searchParams = new URLSearchParams(window.location.search);
+
+      const err = hashParams.get('error_description') || searchParams.get('error_description') || hashParams.get('error') || searchParams.get('error');
+      if (err) {
+        showAuthError('Login error: ' + err);
+        window.history.replaceState(null, '', window.location.pathname);
+        return;
+      }
+
+      // 1. Fresh return from Google Login (#access_token=...)
+      const hashToken = hashParams.get('access_token');
+      if (hashToken) {
+        currentToken = hashToken;
+        localStorage.setItem(TOKEN_KEY, hashToken);
+
+        const payload = parseJwt(hashToken);
+        currentEmail = (payload && payload.email) ? payload.email : '';
+
+        // Backup: fetch email directly from Supabase if JWT didn't include it
+        if (!currentEmail) {
+          try {
+            const r = await fetch(SUPABASE_URL + '/auth/v1/user', {
+              headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + hashToken }
+            });
+            if (r.ok) {
+              const u = await r.json();
+              currentEmail = u.email || '';
+            }
+          } catch (_) {}
+        }
+
+        if (currentEmail) localStorage.setItem(EMAIL_KEY, currentEmail);
+        window.history.replaceState(null, '', window.location.pathname);
+        startIntroVideo();
+        return;
+      }
+
+      // 2. Returning user already logged in
+      const savedToken = localStorage.getItem(TOKEN_KEY);
+      if (savedToken) {
+        const payload = parseJwt(savedToken);
+        const now = Math.floor(Date.now() / 1000);
+        if (!payload || !payload.exp || payload.exp > now) {
+          currentToken = savedToken;
+          currentEmail = (payload && payload.email) || localStorage.getItem(EMAIL_KEY) || '';
+          startIntroVideo();
+          return;
+        }
+        localStorage.removeItem(TOKEN_KEY);
+      }
+
+      showOnly('screen-login');
+    }
+
+    window.addEventListener('hashchange', handleAuthOnLoad);
+    handleAuthOnLoad();
   </script>
 </body>
 </html>
