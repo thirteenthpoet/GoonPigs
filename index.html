@@ -3,79 +3,888 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Private Club</title>
+  <title>GoonPigs</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(236, 72, 153, 0.35); }
+      50% { box-shadow: 0 0 34px rgba(236, 72, 153, 0.75); }
+    }
+    .glow-pink { animation: pulseGlow 2.2s infinite; }
+    .tab-active { background-color: rgb(219 39 119); color: white; }
+  </style>
 </head>
-<body class="bg-zinc-950 text-white min-h-screen flex flex-col">
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col font-sans">
 
-  <!-- Login Screen -->
+  <!-- ===================== LOGIN SCREEN ===================== -->
   <div id="login-screen" class="flex-1 flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
-      <h1 class="text-2xl font-bold mb-2">Private Club</h1>
-      <p class="text-zinc-400 text-sm mb-6">Invite-only access for friends.</p>
+    <div class="bg-zinc-900/90 border border-zinc-800 rounded-3xl p-8 max-w-md w-full text-center shadow-2xl">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-pink-600 to-purple-600 flex items-center justify-center text-3xl font-black shadow-lg">
+        GP
+      </div>
+      <h1 class="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
+        GoonPigs
+      </h1>
+      <p class="text-zinc-400 text-sm mb-8">
+        Sign in with your Google account to enter the gallery, games, and edging timer.
+      </p>
 
-      <!-- Google Login Button (Supabase connect korbo porer dhape) -->
-      <button onclick="alert('Next step-e amra Supabase Google Login connect korbo!')"
-        class="w-full bg-white text-black font-semibold py-2.5 px-4 rounded-lg hover:bg-zinc-200 transition mb-3">
-        Sign in with Google
+      <button id="google-login-btn" onclick="loginWithGoogle()"
+        class="w-full flex items-center justify-center gap-3 bg-white text-zinc-950 font-semibold py-3 px-5 rounded-xl hover:bg-zinc-200 active:scale-[0.99] transition shadow-md">
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+        </svg>
+        <span>Sign in with Google</span>
       </button>
 
-      <!-- Temporary Demo Button -->
-      <button onclick="enterApp()"
-        class="w-full bg-zinc-800 text-zinc-300 text-sm py-2 px-4 rounded-lg hover:bg-zinc-700 transition">
-        Preview Dashboard (Demo)
-      </button>
+      <div id="auth-error" class="hidden mt-4 p-3 rounded-xl bg-red-950/60 border border-red-800/60 text-red-300 text-xs text-left break-words"></div>
     </div>
   </div>
 
-  <!-- Main App (Hidden until login) -->
+  <!-- ===================== MAIN APP SCREEN ===================== -->
   <div id="app-screen" class="hidden flex-1 flex flex-col">
     <!-- Top Navbar -->
-    <nav class="bg-zinc-900 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
-      <span class="font-bold text-lg tracking-wide">PRIVATE CLUB</span>
-      <div class="flex gap-3 text-sm">
-        <button onclick="showTab('gallery')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700">Gallery</button>
-        <button onclick="showTab('battle')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700">1v1 Battle</button>
-        <button onclick="showTab('wheel')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700">Wheel</button>
-        <button onclick="logout()" class="px-3 py-1.5 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600/30">Logout</button>
-      </div>
-    </nav>
+    <header class="sticky top-0 z-30 bg-zinc-900/95 backdrop-blur border-b border-zinc-800 px-4 sm:px-6 py-3.5">
+      <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-pink-600 to-purple-600 flex items-center justify-center font-black text-sm">
+            GP
+          </div>
+          <div>
+            <div class="font-extrabold text-lg leading-none bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent">
+              GoonPigs
+            </div>
+            <div id="user-email" class="text-[11px] text-zinc-400 mt-0.5"></div>
+          </div>
+        </div>
 
-    <!-- Content Area -->
-    <main class="flex-1 p-6 max-w-5xl w-full mx-auto">
-      <div id="tab-gallery">
-        <h2 class="text-xl font-bold mb-2">Media Gallery</h2>
-        <p class="text-zinc-400">Ekhane tomar add kora celebrity photos & videos show korbe.</p>
+        <nav class="flex flex-wrap items-center gap-2 text-sm">
+          <button id="nav-gallery" onclick="showTab('gallery')" class="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition font-medium">
+            Gallery
+          </button>
+          <button id="nav-battle" onclick="showTab('battle')" class="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition font-medium">
+            1v1 Battle
+          </button>
+          <button id="nav-wheel" onclick="showTab('wheel')" class="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition font-medium">
+            Spin Wheel
+          </button>
+          <button onclick="logout()" class="px-3.5 py-1.5 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500/25 transition font-medium">
+            Logout
+          </button>
+        </nav>
       </div>
+    </header>
 
-      <div id="tab-battle" class="hidden">
-        <h2 class="text-xl font-bold mb-2">1v1 Tournament Battle</h2>
-        <p class="text-zinc-400">Ekhane 1v1 game ar winner timer thakbe.</p>
-      </div>
+    <!-- Main Content -->
+    <main class="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto">
 
-      <div id="tab-wheel" class="hidden">
-        <h2 class="text-xl font-bold mb-2">Spin the Wheel</h2>
-        <p class="text-zinc-400">Ekhane random celebrity wheel thakbe.</p>
-      </div>
+      <!-- ===== TAB 1: GALLERY & CELEBRITY MANAGER ===== -->
+      <section id="tab-gallery" class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold">Celebrity Gallery</h2>
+            <p class="text-zinc-400 text-sm">Add celebrities, paste image/AI pic/video links, and launch games.</p>
+          </div>
+          <button onclick="toggleAddCelebForm()"
+            class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 font-semibold text-sm transition">
+            + Add Celebrity
+          </button>
+        </div>
+
+        <!-- Add Celebrity Form -->
+        <div id="add-celeb-form" class="hidden bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+          <h3 class="font-bold text-lg">Add New Celebrity</h3>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-zinc-400 mb-1">Celebrity Name</label>
+              <input id="celeb-name-input" type="text" placeholder="e.g. Celebrity Name"
+                class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-zinc-400 mb-1">Cover Image URL (Direct Image Link)</label>
+              <input id="celeb-cover-input" type="url" placeholder="https://example.com/photo.jpg"
+                class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-pink-500" />
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="addCelebrity()" class="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-sm font-semibold">Save Celebrity</button>
+            <button onclick="toggleAddCelebForm()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm">Cancel</button>
+          </div>
+        </div>
+
+        <!-- Celebrity Cards Grid -->
+        <div id="celeb-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+        <!-- Selected Celebrity Media Drawer -->
+        <div id="celeb-detail-panel" class="hidden bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+            <div class="flex items-center gap-3">
+              <img id="detail-cover" src="" alt="" class="w-12 h-12 rounded-xl object-cover bg-zinc-800" />
+              <div>
+                <h3 id="detail-name" class="text-xl font-bold"></h3>
+                <p id="detail-count" class="text-xs text-zinc-400"></p>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="launchWinnerSession(selectedCelebId)"
+                class="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-90 text-sm font-semibold">
+                Start Edging Timer
+              </button>
+              <button onclick="closeCelebDetail()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm">Close</button>
+            </div>
+          </div>
+
+          <!-- Add Media to This Celebrity -->
+          <div class="grid sm:grid-cols-4 gap-3 bg-zinc-950/70 p-4 rounded-xl border border-zinc-800">
+            <input id="media-url-input" type="url" placeholder="Paste photo, AI image, or .mp4 video URL"
+              class="sm:col-span-2 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-pink-500" />
+            <select id="media-type-input"
+              class="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-pink-500">
+              <option value="photo">Photo</option>
+              <option value="ai">AI Image</option>
+              <option value="video">Video (.mp4 / .webm)</option>
+            </select>
+            <button onclick="addMediaToSelected()" class="px-4 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-sm font-semibold">
+              + Add Media
+            </button>
+          </div>
+
+          <!-- Media Items Grid -->
+          <div id="detail-media-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- ===== TAB 2: 1V1 TOURNAMENT BATTLE ===== -->
+      <section id="tab-battle" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold">1v1 Tournament Battle</h2>
+            <p class="text-zinc-400 text-sm">Pick your favorite in each matchup. Whoever wins takes the crown!</p>
+          </div>
+          <button onclick="startBattle()" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 font-semibold text-sm">
+            Start / Restart Tournament
+          </button>
+        </div>
+
+        <div id="battle-arena" class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center">
+          <p class="text-zinc-400">Click <strong>Start / Restart Tournament</strong> to begin (requires at least 2 celebrities).</p>
+        </div>
+      </section>
+
+      <!-- ===== TAB 3: SPIN THE WHEEL ===== -->
+      <section id="tab-wheel" class="hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-bold">Spin the Wheel</h2>
+          <p class="text-zinc-400 text-sm">Let fate pick the winner, then jump straight into the edging timer.</p>
+        </div>
+
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 flex flex-col items-center gap-6">
+          <div class="relative flex flex-col items-center">
+            <!-- Pointer Arrow -->
+            <div class="w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[24px] border-t-pink-500 -mb-2 z-10 drop-shadow"></div>
+            <canvas id="wheel-canvas" width="340" height="340" class="max-w-full rounded-full shadow-2xl border-4 border-zinc-800"></canvas>
+          </div>
+
+          <button id="spin-btn" onclick="spinWheel()"
+            class="px-8 py-3 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-90 font-bold text-base shadow-lg transition">
+            SPIN THE WHEEL
+          </button>
+
+          <div id="wheel-result" class="hidden text-center space-y-3 bg-zinc-950 border border-pink-500/40 rounded-2xl p-5 w-full max-w-md">
+            <div class="text-xs uppercase tracking-widest text-pink-400 font-bold">Winner</div>
+            <div id="wheel-winner-name" class="text-2xl font-extrabold"></div>
+            <button id="wheel-start-session-btn"
+              class="px-6 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 font-semibold text-sm">
+              Launch Winner Edging Timer
+            </button>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
+  <!-- ===================== WINNER / EDGING TIMER MODAL ===================== -->
+  <div id="winner-modal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col">
+    <!-- Top Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-zinc-900 border-b border-zinc-800">
+      <div>
+        <span class="text-xs uppercase tracking-widest text-pink-400 font-bold">Winner Mode</span>
+        <h3 id="session-celeb-name" class="text-lg font-extrabold leading-tight"></h3>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <label class="text-zinc-400">Duration:</label>
+        <select id="timer-duration" onchange="resetEdgingTimer()" class="bg-zinc-800 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white">
+          <option value="180">3 min</option>
+          <option value="300" selected>5 min</option>
+          <option value="600">10 min</option>
+          <option value="900">15 min</option>
+        </select>
+
+        <label class="text-zinc-400 ml-2">Slideshow:</label>
+        <select id="slideshow-speed" onchange="restartSlideshow()" class="bg-zinc-800 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white">
+          <option value="0">Manual</option>
+          <option value="5000" selected>Every 5s</option>
+          <option value="10000">Every 10s</option>
+          <option value="15000">Every 15s</option>
+        </select>
+
+        <button onclick="closeWinnerSession()" class="ml-2 px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 font-semibold text-white">
+          Exit
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Viewer + Timer -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <!-- Media Viewer -->
+      <div class="flex-1 relative flex items-center justify-center bg-black p-4 overflow-hidden">
+        <div id="session-media-container" class="w-full h-full flex items-center justify-center"></div>
+
+        <button onclick="prevSessionMedia()" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700 flex items-center justify-center text-lg">
+          ←
+        </button>
+        <button onclick="nextSessionMedia()" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700 flex items-center justify-center text-lg">
+          →
+        </button>
+        <div id="session-media-counter" class="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-zinc-900/85 text-xs text-zinc-300 border border-zinc-800"></div>
+      </div>
+
+      <!-- Edging Timer Sidebar -->
+      <div class="lg:w-80 bg-zinc-900 border-t lg:border-t-0 lg:border-l border-zinc-800 p-6 flex flex-col items-center justify-center gap-5">
+        <div class="text-xs uppercase tracking-widest text-zinc-400">Edging Timer</div>
+        <div id="timer-display" class="text-5xl font-black font-mono tracking-wider text-white">05:00</div>
+
+        <!-- Live Pace / Red-Green Cue -->
+        <div id="cue-box" class="w-full rounded-2xl p-4 text-center border border-zinc-700 bg-zinc-950 transition">
+          <div class="text-[11px] uppercase tracking-widest text-zinc-400 mb-1">Current Cue</div>
+          <div id="cue-text" class="text-xl font-extrabold text-pink-400">READY</div>
+          <div id="cue-countdown" class="text-xs text-zinc-400 mt-1">Press Start to begin</div>
+        </div>
+
+        <div class="flex gap-2 w-full">
+          <button id="timer-toggle-btn" onclick="toggleEdgingTimer()"
+            class="flex-1 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 font-bold text-sm transition">
+            Start
+          </button>
+          <button onclick="resetEdgingTimer()"
+            class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 font-semibold text-sm transition">
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== JAVASCRIPT ===================== -->
   <script>
-    function enterApp() {
-      document.getElementById('login-screen').classList.add('hidden');
-      document.getElementById('app-screen').classList.remove('hidden');
+    // ===== SUPABASE CONFIG (READY TO USE) =====
+    const SUPABASE_URL = 'https://xbrcsyigatuapvveotlw.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_aJ2dnn349ZizitPRYNjScA_GOtNzrRc';
+    const REDIRECT_URL = 'https://thirteenthpoet.github.io/GoonPigs/';
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // ===== CHECK URL ERRORS FROM OAUTH =====
+    (function checkUrlAuthErrors() {
+      const params = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const err = params.get('error_description') || hashParams.get('error_description') || params.get('error') || hashParams.get('error');
+      if (err) {
+        showAuthError('Login error: ' + err);
+      }
+    })();
+
+    function showAuthError(msg) {
+      const el = document.getElementById('auth-error');
+      el.textContent = msg;
+      el.classList.remove('hidden');
     }
 
-    function logout() {
+    async function loginWithGoogle() {
+      const btn = document.getElementById('google-login-btn');
+      btn.disabled = true;
+      btn.classList.add('opacity-70');
+
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: REDIRECT_URL
+        }
+      });
+
+      if (error) {
+        showAuthError(error.message);
+        btn.disabled = false;
+        btn.classList.remove('opacity-70');
+      }
+    }
+
+    async function logout() {
+      await sb.auth.signOut();
+      closeWinnerSession();
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
     }
 
+    function handleSession(session) {
+      if (session && session.user) {
+        document.getElementById('user-email').textContent = session.user.email || 'Signed in';
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('app-screen').classList.remove('hidden');
+
+        // Clean up OAuth tokens from address bar
+        if (window.location.hash.includes('access_token') || window.location.search.includes('code=')) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        renderCelebrities();
+        drawWheel();
+        showTab('gallery');
+      } else {
+        document.getElementById('app-screen').classList.add('hidden');
+        document.getElementById('login-screen').classList.remove('hidden');
+      }
+    }
+
+    sb.auth.getSession().then(({ data }) => handleSession(data.session));
+    sb.auth.onAuthStateChange((_event, session) => handleSession(session));
+
+    // ===== NAVIGATION TABS =====
     function showTab(tabName) {
       ['gallery', 'battle', 'wheel'].forEach(t => {
-        document.getElementById('tab-' + t).classList.add('hidden');
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tabName);
+        const navBtn = document.getElementById('nav-' + t);
+        if (t === tabName) {
+          navBtn.classList.add('tab-active');
+          navBtn.classList.remove('bg-zinc-800');
+        } else {
+          navBtn.classList.remove('tab-active');
+          navBtn.classList.add('bg-zinc-800');
+        }
       });
-      document.getElementById('tab-' + tabName).classList.remove('hidden');
+      if (tabName === 'wheel') drawWheel();
+    }
+
+    // ===== DATA STORAGE (LOCAL FOR NOW, SUPABASE DB NEXT) =====
+    const STORAGE_KEY = 'goonpigs_celebrities_v1';
+    let celebrities = [];
+    let selectedCelebId = null;
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        celebrities = raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        celebrities = [];
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(celebrities));
+      } catch (e) {
+        alert('Browser storage is full! Use external links instead of huge files.');
+      }
+    }
+
+    loadData();
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>')
+        .replace(/"/g, '"')
+        .replace(/'/g, ''');
+    }
+
+    // ===== GALLERY & CELEBRITIES =====
+    function toggleAddCelebForm() {
+      document.getElementById('add-celeb-form').classList.toggle('hidden');
+    }
+
+    function addCelebrity() {
+      const nameInput = document.getElementById('celeb-name-input');
+      const coverInput = document.getElementById('celeb-cover-input');
+      const name = nameInput.value.trim();
+      const cover = coverInput.value.trim();
+
+      if (!name) {
+        alert('Please enter a celebrity name.');
+        return;
+      }
+
+      const newCeleb = {
+        id: 'c_' + Date.now(),
+        name,
+        cover: cover || 'https://placehold.co/600x600/18181b/f472b6?text=' + encodeURIComponent(name),
+        media: cover ? [{ id: 'm_' + Date.now(), url: cover, type: 'photo' }] : []
+      };
+
+      celebrities.unshift(newCeleb);
+      saveData();
+
+      nameInput.value = '';
+      coverInput.value = '';
+      toggleAddCelebForm();
+      renderCelebrities();
+      drawWheel();
+    }
+
+    function deleteCelebrity(id, event) {
+      event.stopPropagation();
+      if (!confirm('Delete this celebrity and all their media?')) return;
+      celebrities = celebrities.filter(c => c.id !== id);
+      if (selectedCelebId === id) closeCelebDetail();
+      saveData();
+      renderCelebrities();
+      drawWheel();
+    }
+
+    function renderCelebrities() {
+      const grid = document.getElementById('celeb-grid');
+      if (celebrities.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-zinc-900/60 border border-dashed border-zinc-800 rounded-2xl p-10 text-center">
+            <p class="text-zinc-300 font-semibold mb-1">No celebrities added yet</p>
+            <p class="text-zinc-500 text-sm">Click <strong>+ Add Celebrity</strong> above to add your first celebrity and start playing games.</p>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = celebrities.map(c => `
+        <div onclick="openCelebDetail('${c.id}')"
+          class="group cursor-pointer bg-zinc-900 border border-zinc-800 hover:border-pink-500/60 rounded-2xl overflow-hidden transition shadow-lg">
+          <div class="aspect-[4/3] bg-zinc-950 overflow-hidden relative">
+            <img src="${escapeHtml(c.cover)}" alt="${escapeHtml(c.name)}"
+              onerror="this.src='https://placehold.co/600x450/18181b/f472b6?text=No+Image'"
+              class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+            <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/70 text-xs text-zinc-200 backdrop-blur">
+              ${c.media.length} items
+            </span>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-2">
+            <h3 class="font-bold text-base truncate">${escapeHtml(c.name)}</h3>
+            <button onclick="deleteCelebrity('${c.id}', event)"
+              class="text-xs px-2.5 py-1 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20">
+              Delete
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openCelebDetail(id) {
+      selectedCelebId = id;
+      const celeb = celebrities.find(c => c.id === id);
+      if (!celeb) return;
+
+      document.getElementById('detail-cover').src = celeb.cover;
+      document.getElementById('detail-name').textContent = celeb.name;
+      document.getElementById('detail-count').textContent = `${celeb.media.length} media item(s)`;
+      document.getElementById('celeb-detail-panel').classList.remove('hidden');
+
+      renderSelectedMedia(celeb);
+      document.getElementById('celeb-detail-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function closeCelebDetail() {
+      selectedCelebId = null;
+      document.getElementById('celeb-detail-panel').classList.add('hidden');
+    }
+
+    function addMediaToSelected() {
+      const celeb = celebrities.find(c => c.id === selectedCelebId);
+      if (!celeb) return;
+
+      const urlInput = document.getElementById('media-url-input');
+      const typeInput = document.getElementById('media-type-input');
+      const url = urlInput.value.trim();
+      const type = typeInput.value;
+
+      if (!url) {
+        alert('Please paste a valid image or video URL.');
+        return;
+      }
+
+      celeb.media.unshift({ id: 'm_' + Date.now(), url, type });
+      saveData();
+      urlInput.value = '';
+      renderCelebrities();
+      openCelebDetail(celeb.id);
+    }
+
+    function deleteMediaItem(mediaId) {
+      const celeb = celebrities.find(c => c.id === selectedCelebId);
+      if (!celeb) return;
+      celeb.media = celeb.media.filter(m => m.id !== mediaId);
+      saveData();
+      renderCelebrities();
+      openCelebDetail(celeb.id);
+    }
+
+    function renderSelectedMedia(celeb) {
+      const grid = document.getElementById('detail-media-grid');
+      if (celeb.media.length === 0) {
+        grid.innerHTML = `<p class="col-span-full text-zinc-500 text-sm text-center py-6">No media added yet. Paste a link above to add photos, AI images, or videos.</p>`;
+        return;
+      }
+
+      grid.innerHTML = celeb.media.map(m => `
+        <div class="relative bg-zinc-950 border border-zinc-800 rounded-xl overflow-hidden group">
+          <div class="aspect-square flex items-center justify-center overflow-hidden">
+            ${m.type === 'video'
+              ? `<video src="${escapeHtml(m.url)}" controls muted playsinline class="w-full h-full object-cover"></video>`
+              : `<img src="${escapeHtml(m.url)}" alt="" onerror="this.src='https://placehold.co/400x400/18181b/f472b6?text=Broken+Link'" class="w-full h-full object-cover" />`
+            }
+          </div>
+          <div class="p-2 flex items-center justify-between text-[11px] bg-zinc-900">
+            <span class="uppercase font-semibold text-pink-400">${escapeHtml(m.type)}</span>
+            <button onclick="deleteMediaItem('${m.id}')" class="text-red-400 hover:underline">Remove</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ===== 1V1 TOURNAMENT BATTLE =====
+    let battleRound = 1;
+    let battleQueue = [];
+    let battleNextRound = [];
+    let currentPair = [];
+
+    function startBattle() {
+      const arena = document.getElementById('battle-arena');
+      if (celebrities.length < 2) {
+        arena.innerHTML = `<p class="text-amber-400 font-medium">Add at least 2 celebrities in the Gallery first to start a 1v1 Battle!</p>`;
+        return;
+      }
+
+      battleRound = 1;
+      battleQueue = [...celebrities].sort(() => Math.random() - 0.5);
+      battleNextRound = [];
+      nextBattleMatch();
+    }
+
+    function nextBattleMatch() {
+      const arena = document.getElementById('battle-arena');
+
+      if (battleQueue.length === 1) {
+        battleNextRound.push(battleQueue.pop());
+      }
+
+      if (battleQueue.length === 0) {
+        if (battleNextRound.length === 1) {
+          const champ = battleNextRound[0];
+          arena.innerHTML = `
+            <div class="max-w-md mx-auto space-y-5 py-4">
+              <div class="inline-block px-3 py-1 rounded-full bg-pink-600/20 text-pink-400 text-xs font-bold uppercase tracking-widest">
+                Tournament Champion
+              </div>
+              <img src="${escapeHtml(champ.cover)}" alt="${escapeHtml(champ.name)}"
+                class="w-60 h-60 mx-auto object-cover rounded-2xl border-4 border-pink-500 glow-pink" />
+              <h3 class="text-3xl font-black">${escapeHtml(champ.name)}</h3>
+              <div class="flex flex-wrap justify-center gap-3">
+                <button onclick="launchWinnerSession('${champ.id}')"
+                  class="px-6 py-3 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-90 font-bold text-sm">
+                  Start Winner Edging Timer
+                </button>
+                <button onclick="startBattle()" class="px-5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold">
+                  Play Again
+                </button>
+              </div>
+            </div>`;
+          return;
+        }
+        battleQueue = battleNextRound.sort(() => Math.random() - 0.5);
+        battleNextRound = [];
+        battleRound++;
+      }
+
+      const a = battleQueue.shift();
+      const b = battleQueue.shift();
+      currentPair = [a, b];
+
+      arena.innerHTML = `
+        <div class="mb-5">
+          <span class="px-3 py-1 rounded-full bg-zinc-800 text-xs font-bold text-pink-400 uppercase tracking-wider">
+            Round ${battleRound} • Pick Your Winner
+          </span>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-6 max-w-3xl mx-auto">
+          ${[a, b].map((c, idx) => `
+            <div onclick="pickBattleWinner(${idx})"
+              class="cursor-pointer group bg-zinc-950 border-2 border-zinc-800 hover:border-pink-500 rounded-2xl overflow-hidden transition transform hover:-translate-y-1">
+              <div class="aspect-square overflow-hidden bg-zinc-900">
+                <img src="${escapeHtml(c.cover)}" alt="${escapeHtml(c.name)}"
+                  onerror="this.src='https://placehold.co/500x500/18181b/f472b6?text=No+Image'"
+                  class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+              </div>
+              <div class="p-4">
+                <div class="text-xl font-extrabold">${escapeHtml(c.name)}</div>
+                <div class="text-xs text-pink-400 mt-1 font-semibold">Click to Vote</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+
+    function pickBattleWinner(index) {
+      if (!currentPair[index]) return;
+      battleNextRound.push(currentPair[index]);
+      nextBattleMatch();
+    }
+
+    // ===== SPIN THE WHEEL =====
+    let wheelAngle = 0;
+    let isSpinning = false;
+    const wheelColors = ['#db2777', '#7c3aed', '#2563eb', '#059669', '#d97706', '#dc2626', '#9333ea', '#0891b2'];
+
+    function drawWheel() {
+      const canvas = document.getElementById('wheel-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = cx - 6;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (celebrities.length === 0) {
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.fillStyle = '#a1a1aa';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Add celebrities in Gallery first', cx, cy);
+        return;
+      }
+
+      const sliceAngle = (2 * Math.PI) / celebrities.length;
+
+      celebrities.forEach((c, i) => {
+        const start = wheelAngle + i * sliceAngle;
+        const end = start + sliceAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, start, end);
+        ctx.closePath();
+        ctx.fillStyle = wheelColors[i % wheelColors.length];
+        ctx.fill();
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(start + sliceAngle / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 14px sans-serif';
+        const label = c.name.length > 14 ? c.name.slice(0, 13) + '…' : c.name;
+        ctx.fillText(label, radius - 16, 5);
+        ctx.restore();
+      });
+
+      // Center cap
+      ctx.beginPath();
+      ctx.arc(cx, cy, 22, 0, 2 * Math.PI);
+      ctx.fillStyle = '#09090b';
+      ctx.fill();
+      ctx.strokeStyle = '#ec4899';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    function spinWheel() {
+      if (isSpinning) return;
+      if (celebrities.length < 2) {
+        alert('Add at least 2 celebrities in the Gallery to spin the wheel!');
+        return;
+      }
+
+      isSpinning = true;
+      document.getElementById('wheel-result').classList.add('hidden');
+
+      const startAngle = wheelAngle;
+      const extraRotation = (Math.PI * 2) * (5 + Math.random() * 4) + Math.random() * Math.PI * 2;
+      const duration = 4000;
+      const startTime = performance.now();
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        wheelAngle = startAngle + extraRotation * eased;
+        drawWheel();
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          isSpinning = false;
+          const sliceAngle = (2 * Math.PI) / celebrities.length;
+          const normalized = ((wheelAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          const pointerAngle = (1.5 * Math.PI - normalized + 2 * Math.PI) % (2 * Math.PI);
+          const winnerIndex = Math.floor(pointerAngle / sliceAngle) % celebrities.length;
+          const winner = celebrities[winnerIndex];
+
+          document.getElementById('wheel-winner-name').textContent = winner.name;
+          document.getElementById('wheel-start-session-btn').onclick = () => launchWinnerSession(winner.id);
+          document.getElementById('wheel-result').classList.remove('hidden');
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // ===== WINNER MODE & EDGING TIMER =====
+    let sessionMedia = [];
+    let sessionIndex = 0;
+    let slideshowTimer = null;
+
+    let timerRemaining = 300;
+    let timerRunning = false;
+    let timerInterval = null;
+    let cueRemaining = 0;
+
+    const CUES = [
+      { label: 'SLOW & STEADY', color: 'text-emerald-400', border: 'border-emerald-500/60', min: 12, max: 22 },
+      { label: 'SPEED UP', color: 'text-amber-400', border: 'border-amber-500/60', min: 10, max: 18 },
+      { label: 'FAST / EDGE!', color: 'text-pink-400', border: 'border-pink-500/70', min: 8, max: 14 },
+      { label: 'HANDS OFF / STOP', color: 'text-red-400', border: 'border-red-500/70', min: 6, max: 12 }
+    ];
+
+    function launchWinnerSession(celebId) {
+      const celeb = celebrities.find(c => c.id === celebId);
+      if (!celeb) return;
+
+      document.getElementById('session-celeb-name').textContent = celeb.name;
+      sessionMedia = celeb.media.length > 0
+        ? celeb.media
+        : [{ url: celeb.cover, type: 'photo' }];
+      sessionIndex = 0;
+
+      document.getElementById('winner-modal').classList.remove('hidden');
+      renderSessionMedia();
+      resetEdgingTimer();
+      restartSlideshow();
+    }
+
+    function closeWinnerSession() {
+      stopEdgingTimer();
+      if (slideshowTimer) clearInterval(slideshowTimer);
+      slideshowTimer = null;
+      document.getElementById('winner-modal').classList.add('hidden');
+    }
+
+    function renderSessionMedia() {
+      const container = document.getElementById('session-media-container');
+      const item = sessionMedia[sessionIndex];
+      if (!item) return;
+
+      if (item.type === 'video') {
+        container.innerHTML = `<video src="${escapeHtml(item.url)}" controls autoplay loop playsinline class="max-h-full max-w-full rounded-xl"></video>`;
+      } else {
+        container.innerHTML = `<img src="${escapeHtml(item.url)}" alt="" class="max-h-full max-w-full object-contain rounded-xl" />`;
+      }
+
+      document.getElementById('session-media-counter').textContent = `${sessionIndex + 1} / ${sessionMedia.length}`;
+    }
+
+    function nextSessionMedia() {
+      if (sessionMedia.length <= 1) return;
+      sessionIndex = (sessionIndex + 1) % sessionMedia.length;
+      renderSessionMedia();
+    }
+
+    function prevSessionMedia() {
+      if (sessionMedia.length <= 1) return;
+      sessionIndex = (sessionIndex - 1 + sessionMedia.length) % sessionMedia.length;
+      renderSessionMedia();
+    }
+
+    function restartSlideshow() {
+      if (slideshowTimer) clearInterval(slideshowTimer);
+      slideshowTimer = null;
+      const ms = parseInt(document.getElementById('slideshow-speed').value, 10);
+      if (ms > 0 && sessionMedia.length > 1) {
+        slideshowTimer = setInterval(nextSessionMedia, ms);
+      }
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function pickNextCue() {
+      const cue = CUES[Math.floor(Math.random() * CUES.length)];
+      cueRemaining = Math.floor(Math.random() * (cue.max - cue.min + 1)) + cue.min;
+      const box = document.getElementById('cue-box');
+      const txt = document.getElementById('cue-text');
+      box.className = `w-full rounded-2xl p-4 text-center border bg-zinc-950 transition ${cue.border}`;
+      txt.className = `text-xl font-extrabold ${cue.color}`;
+      txt.textContent = cue.label;
+      document.getElementById('cue-countdown').textContent = `Next change in ${cueRemaining}s`;
+    }
+
+    function resetEdgingTimer() {
+      stopEdgingTimer();
+      timerRemaining = parseInt(document.getElementById('timer-duration').value, 10);
+      cueRemaining = 0;
+      document.getElementById('timer-display').textContent = formatTime(timerRemaining);
+      document.getElementById('cue-box').className = 'w-full rounded-2xl p-4 text-center border border-zinc-700 bg-zinc-950';
+      document.getElementById('cue-text').className = 'text-xl font-extrabold text-pink-400';
+      document.getElementById('cue-text').textContent = 'READY';
+      document.getElementById('cue-countdown').textContent = 'Press Start to begin';
+    }
+
+    function stopEdgingTimer() {
+      timerRunning = false;
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = null;
+      document.getElementById('timer-toggle-btn').textContent = 'Start';
+    }
+
+    function toggleEdgingTimer() {
+      if (timerRunning) {
+        stopEdgingTimer();
+        return;
+      }
+      if (timerRemaining <= 0) resetEdgingTimer();
+
+      timerRunning = true;
+      document.getElementById('timer-toggle-btn').textContent = 'Pause';
+      if (cueRemaining <= 0) pickNextCue();
+
+      timerInterval = setInterval(() => {
+        timerRemaining--;
+        cueRemaining--;
+        document.getElementById('timer-display').textContent = formatTime(Math.max(timerRemaining, 0));
+
+        if (timerRemaining <= 0) {
+          stopEdgingTimer();
+          document.getElementById('cue-text').className = 'text-xl font-extrabold text-purple-400';
+          document.getElementById('cue-text').textContent = 'SESSION COMPLETE!';
+          document.getElementById('cue-countdown').textContent = 'Time is up';
+          return;
+        }
+
+        if (cueRemaining <= 0) {
+          pickNextCue();
+        } else {
+          document.getElementById('cue-countdown').textContent = `Next change in ${cueRemaining}s`;
+        }
+      }, 1000);
     }
   </script>
 </body>
