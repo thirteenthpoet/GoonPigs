@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Private Club</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-white min-h-screen flex flex-col">
+
+  <!-- Login Screen -->
+  <div id="login-screen" class="flex-1 flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
+      <h1 class="text-2xl font-bold mb-2">Private Club</h1>
+      <p class="text-zinc-400 text-sm mb-6">Invite-only access for friends.</p>
+
+      <!-- Google Login Button (Supabase connect korbo porer dhape) -->
+      <button onclick="alert('Next step-e amra Supabase Google Login connect korbo!')"
+        class="w-full bg-white text-black font-semibold py-2.5 px-4 rounded-lg hover:bg-zinc-200 transition mb-3">
+        Sign in with Google
+      </button>
+
+      <!-- Temporary Demo Button -->
+      <button onclick="enterApp()"
+        class="w-full bg-zinc-800 text-zinc-300 text-sm py-2 px-4 rounded-lg hover:bg-zinc-700 transition">
+        Preview Dashboard (Demo)
+      </button>
+    </div>
+  </div>
+
+  <!-- Main App (Hidden until login) -->
+  <div id="app-screen" class="hidden flex-1 flex flex-col">
+    <!-- Top Navbar -->
+    <nav class="bg-zinc-900 border-b border-zinc-800 px-6 py-4 flex items-center justify-between">
+      <span class="font-bold text-lg tracking-wide">PRIVATE CLUB</span>
+      <div class="flex gap-3 text-sm">
+        <button onclick="showTab('gallery')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700">Gallery</button>
+        <button onclick="showTab('battle')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700">1v1 Battle</button>
+        <button onclick="showTab('wheel')" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700">Wheel</button>
+        <button onclick="logout()" class="px-3 py-1.5 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600/30">Logout</button>
+      </div>
+    </nav>
+
+    <!-- Content Area -->
+    <main class="flex-1 p-6 max-w-5xl w-full mx-auto">
+      <div id="tab-gallery">
+        <h2 class="text-xl font-bold mb-2">Media Gallery</h2>
+        <p class="text-zinc-400">Ekhane tomar add kora celebrity photos & videos show korbe.</p>
+      </div>
+
+      <div id="tab-battle" class="hidden">
+        <h2 class="text-xl font-bold mb-2">1v1 Tournament Battle</h2>
+        <p class="text-zinc-400">Ekhane 1v1 game ar winner timer thakbe.</p>
+      </div>
+
+      <div id="tab-wheel" class="hidden">
+        <h2 class="text-xl font-bold mb-2">Spin the Wheel</h2>
+        <p class="text-zinc-400">Ekhane random celebrity wheel thakbe.</p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function enterApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+    }
+
+    function logout() {
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    function showTab(tabName) {
+      ['gallery', 'battle', 'wheel'].forEach(t => {
+        document.getElementById('tab-' + t).classList.add('hidden');
+      });
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
