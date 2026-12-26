@@ -1,59 +1,376 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GoonPigs</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet" />
   <style>
-    body { font-family: 'Inter', sans-serif; }
-    .handwriting { font-family: 'Caveat', cursive; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #09090b;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+    }
 
-    /* Realistic Notebook (Khata) Paper */
+    /* Screens */
+    .screen {
+      display: none;
+      min-height: 100vh;
+      width: 100%;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #screen-login { display: flex; }
+
+    /* Card */
+    .card {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 24px;
+      padding: 36px 28px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+    }
+    .logo-box {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 16px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #db2777, #9333ea);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 900;
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(219, 39, 119, 0.35);
+    }
+    .brand-title {
+      font-size: 32px;
+      font-weight: 900;
+      background: linear-gradient(90deg, #f472b6, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      color: #a1a1aa;
+      font-size: 14px;
+      line-height: 1.5;
+      margin-bottom: 28px;
+    }
+    .google-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      background: #ffffff;
+      color: #09090b;
+      font-weight: 600;
+      font-size: 15px;
+      padding: 14px 20px;
+      border-radius: 12px;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .google-btn:hover { background: #e4e4e7; }
+    .google-btn:active { transform: scale(0.99); }
+
+    .error-box {
+      display: none;
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(127, 29, 29, 0.5);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+      font-size: 12px;
+      text-align: left;
+      word-break: break-word;
+    }
+    .version-tag {
+      margin-top: 22px;
+      font-size: 11px;
+      color: #52525b;
+    }
+
+    /* Fullscreen Locked Video Screen */
+    #screen-video {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #000;
+      padding: 0;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #intro-video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    #video-blocker {
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      cursor: not-allowed;
+    }
+    #unmute-btn {
+      display: none;
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 130;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.8);
+      border: 1px solid #ec4899;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #unmute-btn:hover { background: #db2777; }
+    #video-missing {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: #09090b;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+    #video-end-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      background: rgba(0, 0, 0, 0.82);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+    .start-btn {
+      margin-top: 20px;
+      padding: 16px 44px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(90deg, #db2777, #9333ea);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      cursor: pointer;
+      box-shadow: 0 0 36px rgba(236, 72, 153, 0.6);
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .start-btn:hover { opacity: 0.92; transform: scale(1.03); }
+
+    /* Name Form */
+    .badge-green {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #34d399;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+    .dot-green {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #34d399;
+    }
+    .name-card {
+      text-align: left;
+      max-width: 440px;
+    }
+    .input-label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #a1a1aa;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .text-input {
+      width: 100%;
+      background: #09090b;
+      border: 1px solid #3f3f46;
+      border-radius: 12px;
+      padding: 14px 16px;
+      color: #fff;
+      font-size: 16px;
+      outline: none;
+      margin-bottom: 16px;
+    }
+    .text-input:focus { border-color: #ec4899; }
+    .primary-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #db2777, #9333ea);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .primary-btn:hover { opacity: 0.92; }
+
+    /* Notebook (Khata) Screen */
+    #screen-notebook {
+      flex-direction: column;
+      padding: 28px 16px;
+    }
+    .notebook-wrap {
+      max-width: 680px;
+      width: 100%;
+    }
+    .status-banner {
+      background: #18181b;
+      border: 1px solid rgba(236, 72, 153, 0.45);
+      border-radius: 16px;
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .warn-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .pill-pink {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(219, 39, 119, 0.2);
+      border: 1px solid rgba(236, 72, 153, 0.4);
+      color: #f9a8d4;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Realistic Notebook Paper */
     .notebook-page {
+      position: relative;
+      border-radius: 18px;
+      padding: 36px 28px 36px 64px;
+      color: #18181b;
       background-color: #fdfbf2;
       background-image:
         linear-gradient(90deg, transparent 46px, #ef4444 46px, #ef4444 48px, transparent 48px),
         repeating-linear-gradient(transparent, transparent 35px, #bfdbfe 35px, #bfdbfe 36px);
       background-size: 100% 100%, 100% 36px;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75), inset 0 0 35px rgba(180, 150, 90, 0.14);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
     }
-
-    @keyframes stampPop {
-      0% { transform: scale(2.2) rotate(-14deg); opacity: 0; }
-      70% { transform: scale(0.95) rotate(-6deg); opacity: 1; }
-      100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+    .stamp {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      border: 2px solid #047857;
+      color: #065f46;
+      background: rgba(236, 253, 245, 0.85);
+      padding: 6px 12px;
+      border-radius: 8px;
+      text-align: center;
+      transform: rotate(-6deg);
     }
-    .stamp-anim { animation: stampPop 0.55s ease-out forwards; }
-
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(14px); }
-      to { opacity: 1; transform: translateY(0); }
+    .handwriting {
+      font-family: "Segoe Script", "Comic Sans MS", "Bradley Hand", cursive;
     }
-    .fade-up { animation: fadeUp 0.5s ease-out forwards; }
+    .book-entry-box {
+      padding-bottom: 20px;
+      margin-bottom: 20px;
+      border-bottom: 2px dashed rgba(113, 113, 122, 0.5);
+      line-height: 36px;
+    }
+    .book-list {
+      list-style: none;
+    }
+    .book-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      line-height: 36px;
+      border-bottom: 1px solid rgba(147, 197, 253, 0.6);
+    }
+    .book-footer {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: #71717a;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: #a1a1aa;
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 12px;
+      margin-left: 12px;
+    }
+    .link-btn:hover { color: #fff; }
+    .link-btn.red { color: #f87171; }
   </style>
 </head>
-<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col">
+<body>
 
   <!-- ===================== 1. LOGIN SCREEN ===================== -->
-  <section id="screen-login" class="flex-1 flex items-center justify-center p-4">
-    <div class="bg-zinc-900/90 border border-zinc-800 rounded-3xl p-8 max-w-md w-full text-center shadow-2xl">
-      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-pink-600 to-purple-600 flex items-center justify-center text-3xl font-black shadow-lg">
-        GP
-      </div>
-      <h1 class="text-3xl font-black tracking-tight bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent mb-2">
-        GoonPigs
-      </h1>
-      <p class="text-zinc-400 text-sm mb-8">
-        Sign in with Google to reserve your spot and claim your member ID.
-      </p>
+  <section id="screen-login" class="screen">
+    <div class="card">
+      <div class="logo-box">GP</div>
+      <h1 class="brand-title">GoonPigs</h1>
+      <p class="subtitle">Sign in with Google to reserve your spot and claim your member ID.</p>
 
-      <a href="https://xbrcsyigatuapvveotlw.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fthirteenthpoet.github.io%2FGoonPigs%2F"
-        class="w-full flex items-center justify-center gap-3 bg-white text-zinc-950 font-semibold py-3.5 px-5 rounded-xl hover:bg-zinc-200 active:scale-[0.99] transition shadow-md cursor-pointer">
-        <svg class="w-5 h-5" viewBox="0 0 24 24">
+      <a class="google-btn"
+        href="https://xbrcsyigatuapvveotlw.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fthirteenthpoet.github.io%2FGoonPigs%2F">
+        <svg width="20" height="20" viewBox="0 0 24 24">
           <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
           <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
@@ -62,205 +379,207 @@
         <span>Sign in with Google</span>
       </a>
 
-      <div id="auth-error" class="hidden mt-4 p-3 rounded-xl bg-red-950/60 border border-red-800/60 text-red-300 text-xs text-left break-words"></div>
-      <div class="mt-6 text-[11px] text-zinc-600">GoonPigs v3.0</div>
+      <div id="auth-error" class="error-box"></div>
+      <div id="js-status" class="version-tag">GoonPigs v4.0 &bull; Loading...</div>
     </div>
   </section>
 
   <!-- ===================== 2. LOCKED INTRO VIDEO SCREEN ===================== -->
-  <section id="screen-video" class="hidden fixed inset-0 z-50 bg-black flex items-center justify-center overflow-hidden select-none" oncontextmenu="return false">
-    <!-- Video Element (No controls, no clicking, no skipping) -->
+  <section id="screen-video" class="screen" oncontextmenu="return false">
     <video id="intro-video"
       src="./intro.mp4"
       playsinline
       preload="auto"
       disablePictureInPicture
-      controlsList="nodownload noplaybackrate nofullscreen"
-      class="w-full h-full object-contain pointer-events-none select-none">
+      controlsList="nodownload noplaybackrate nofullscreen">
     </video>
 
-    <!-- Invisible Click Blocker while video is playing -->
-    <div id="video-blocker" class="fixed inset-0 z-10 cursor-not-allowed"></div>
+    <div id="video-blocker"></div>
 
-    <!-- Unmute Pill (Only appears if browser blocks autoplay with sound) -->
-    <button id="unmute-btn" onclick="unmuteIntroVideo()"
-      class="hidden fixed top-5 right-5 z-30 px-4 py-2 rounded-full bg-black/75 border border-pink-500/60 text-white text-xs font-semibold backdrop-blur hover:bg-pink-600/80 transition cursor-pointer">
-      Tap for Sound
-    </button>
+    <button id="unmute-btn" onclick="unmuteIntroVideo()">Tap for Sound</button>
 
-    <!-- Notice if intro.mp4 has not been uploaded to GitHub yet -->
-    <div id="video-missing-msg" class="hidden fixed inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-zinc-950">
-      <div class="w-14 h-14 rounded-2xl bg-pink-600/20 border border-pink-500/40 flex items-center justify-center text-pink-400 font-black text-xl mb-4">
-        GP
-      </div>
-      <p class="text-zinc-200 font-semibold text-lg mb-1">Welcome to GoonPigs</p>
-      <p class="text-zinc-500 text-xs max-w-sm">
-        Intro video (<code class="text-pink-400">intro.mp4</code>) not found yet. Upload <code class="text-pink-400">intro.mp4</code> to your GitHub repo to play it automatically here.
+    <div id="video-missing">
+      <div class="logo-box">GP</div>
+      <h2 style="font-size:20px;margin-bottom:8px;">Welcome to GoonPigs</h2>
+      <p style="color:#a1a1aa;font-size:13px;max-width:340px;line-height:1.5;">
+        Intro video (<strong style="color:#f472b6;">intro.mp4</strong>) not uploaded yet. Upload <strong>intro.mp4</strong> to your GitHub repo to play it automatically here.
       </p>
     </div>
 
-    <!-- START / PLAY BUTTON (Appears ONLY after video ends) -->
-    <div id="video-end-overlay" class="hidden fixed inset-0 z-30 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center fade-up">
-      <p class="text-xs uppercase tracking-[0.25em] text-pink-400 font-bold mb-3">Access Granted</p>
-      <h2 class="text-3xl sm:text-4xl font-black text-white mb-6">Ready to Claim Your Spot?</h2>
-      <button onclick="goAfterVideo()"
-        class="px-10 py-4 rounded-2xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 active:scale-95 text-white font-black text-xl tracking-wider shadow-[0_0_40px_rgba(236,72,153,0.6)] transition cursor-pointer">
-        ▶ START
-      </button>
+    <div id="video-end-overlay">
+      <div style="font-size:12px;text-transform:uppercase;letter-spacing:3px;color:#f472b6;font-weight:800;margin-bottom:10px;">
+        Access Granted
+      </div>
+      <h2 style="font-size:32px;font-weight:900;color:#fff;">Ready to Claim Your Spot?</h2>
+      <button class="start-btn" onclick="goAfterVideo()">&#9654; START</button>
     </div>
   </section>
 
   <!-- ===================== 3. CHOOSE ID NAME SCREEN ===================== -->
-  <section id="screen-name" class="hidden flex-1 flex items-center justify-center p-4">
-    <div class="bg-zinc-900/95 border border-zinc-800 rounded-3xl p-8 max-w-md w-full shadow-2xl fade-up">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs font-semibold mb-5">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span>Login Recognized • Spot Held</span>
+  <section id="screen-name" class="screen">
+    <div class="card name-card">
+      <div class="badge-green">
+        <span class="dot-green"></span>
+        <span>Login Recognized &bull; Spot Held</span>
       </div>
 
-      <h2 class="text-2xl font-black text-white mb-2">Reserve Your Member ID</h2>
-      <p class="text-zinc-400 text-sm mb-1">
-        Signed in as: <span id="name-user-email" class="text-pink-400 font-medium"></span>
+      <h2 style="font-size:24px;font-weight:900;margin-bottom:8px;">Reserve Your Member ID</h2>
+      <p style="font-size:13px;color:#a1a1aa;margin-bottom:6px;">
+        Signed in as: <strong id="name-user-email" style="color:#f472b6;"></strong>
       </p>
-      <p class="text-zinc-400 text-sm mb-6">
-        Your spot on <strong class="text-white">GoonPigs</strong> is reserved. What name do you want for your ID?
+      <p style="font-size:14px;color:#d4d4d8;line-height:1.5;margin-bottom:22px;">
+        Your spot on <strong>GoonPigs</strong> is reserved. What name do you want for your ID?
       </p>
 
-      <div class="space-y-4">
-        <div>
-          <label for="member-name-input" class="block text-xs uppercase tracking-wider text-zinc-400 font-semibold mb-2">
-            Your ID Name
-          </label>
-          <input id="member-name-input" type="text" maxlength="32" placeholder="Enter your ID name..."
-            onkeydown="if(event.key==='Enter') submitMemberName()"
-            class="w-full bg-zinc-950 border border-zinc-700 focus:border-pink-500 rounded-xl px-4 py-3.5 text-white text-base focus:outline-none transition" />
-        </div>
+      <label class="input-label" for="member-name-input">Your ID Name</label>
+      <input id="member-name-input" class="text-input" type="text" maxlength="32"
+        placeholder="Enter your ID name..."
+        onkeydown="if(event.key==='Enter') submitMemberName()" />
 
-        <button id="save-name-btn" onclick="submitMemberName()"
-          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-90 font-bold text-white text-base shadow-lg transition cursor-pointer">
-          Write My Name in the Book
-        </button>
+      <button id="save-name-btn" class="primary-btn" onclick="submitMemberName()">
+        Write My Name in the Book
+      </button>
 
-        <p id="name-error" class="hidden text-red-400 text-xs"></p>
-      </div>
+      <div id="name-error" class="error-box"></div>
     </div>
   </section>
 
-  <!-- ===================== 4. NOTEBOOK (KHATA) & UNDER CONSTRUCTION SCREEN ===================== -->
-  <section id="screen-notebook" class="hidden flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
-    <div class="max-w-2xl w-full space-y-6 fade-up">
+  <!-- ===================== 4. NOTEBOOK (KHATA) SCREEN ===================== -->
+  <section id="screen-notebook" class="screen">
+    <div class="notebook-wrap">
 
-      <!-- Status Banner: Website Under Construction -->
-      <div class="bg-zinc-900 border border-pink-500/40 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg font-black">
-            !
-          </div>
+      <div class="status-banner">
+        <div class="status-left">
+          <div class="warn-icon">!</div>
           <div>
-            <div class="text-sm font-bold text-white">Website Under Construction</div>
-            <div class="text-xs text-zinc-400">Your login is recognized and your spot is locked in. Full site launching soon!</div>
+            <div style="font-size:15px;font-weight:800;color:#fff;">Website Under Construction</div>
+            <div style="font-size:12px;color:#a1a1aa;margin-top:2px;">
+              Your login is recognized and your spot is locked in. Full site launching soon!
+            </div>
           </div>
         </div>
-        <span class="px-3 py-1 rounded-full bg-pink-600/20 border border-pink-500/40 text-pink-300 text-xs font-bold uppercase tracking-wider">
-          Early Member
-        </span>
+        <span class="pill-pink">Early Member</span>
       </div>
 
-      <!-- The Notebook (Khata) Page -->
-      <div class="notebook-page rounded-2xl p-6 sm:p-10 pl-14 sm:pl-16 text-zinc-900 relative overflow-hidden">
-        <!-- Red Recognized Stamp -->
-        <div class="stamp-anim absolute top-5 right-5 border-2 border-emerald-700 text-emerald-800 px-3 py-1.5 rounded-lg text-center bg-emerald-50/70">
-          <div class="text-[10px] font-black uppercase tracking-widest leading-none">Login Recognized</div>
-          <div class="text-xs font-extrabold uppercase tracking-wider mt-0.5">Spot Reserved ✓</div>
+      <div class="notebook-page">
+        <div class="stamp">
+          <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:1px;">Login Recognized</div>
+          <div style="font-size:11px;font-weight:900;text-transform:uppercase;margin-top:2px;">Spot Reserved &#10003;</div>
         </div>
 
-        <!-- Notebook Header -->
-        <div class="mb-6 pr-28">
-          <div class="text-xs uppercase tracking-[0.2em] text-zinc-500 font-bold">Official Register</div>
-          <h2 class="handwriting text-4xl sm:text-5xl font-bold text-zinc-900 leading-tight">
+        <div style="margin-bottom:22px;padding-right:120px;">
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#71717a;font-weight:800;">
+            Official Register
+          </div>
+          <h2 class="handwriting" style="font-size:32px;font-weight:700;color:#18181b;margin-top:4px;">
             GoonPigs Guestbook
           </h2>
         </div>
 
-        <!-- User's Own Written Entry -->
-        <div class="space-y-4 pb-6 border-b-2 border-dashed border-zinc-400/60">
-          <div class="handwriting text-2xl sm:text-3xl text-blue-900 leading-9">
-            <span class="text-zinc-500 text-xl">Member ID:</span>
-            <span id="book-my-name" class="font-bold underline decoration-pink-500 decoration-2 underline-offset-4 ml-1"></span>
+        <div class="book-entry-box">
+          <div class="handwriting" style="font-size:22px;color:#1e3a8a;">
+            <span style="color:#71717a;font-size:16px;">Member ID:</span>
+            <strong id="book-my-name" style="text-decoration:underline;text-decoration-color:#ec4899;margin-left:6px;"></strong>
           </div>
-
-          <div class="text-sm text-zinc-700 leading-9">
-            <span class="font-semibold text-zinc-500">Account Recognized:</span>
-            <span id="book-my-email" class="font-mono text-xs sm:text-sm text-zinc-900 bg-amber-100/80 px-2 py-0.5 rounded ml-1"></span>
+          <div style="font-size:13px;color:#3f3f46;">
+            <strong>Account Recognized:</strong>
+            <span id="book-my-email" style="background:#fef3c7;padding:2px 8px;border-radius:6px;font-family:monospace;margin-left:4px;"></span>
           </div>
-
-          <div class="handwriting text-xl sm:text-2xl text-zinc-700 leading-9">
-            “Spot officially reserved on <span id="book-my-date" class="font-bold text-zinc-900"></span>. Waiting for GoonPigs to launch!”
+          <div class="handwriting" style="font-size:17px;color:#3f3f46;">
+            &ldquo;Spot officially reserved on <strong id="book-my-date"></strong>. Waiting for GoonPigs to launch!&rdquo;
           </div>
         </div>
 
-        <!-- All Registered Members List in Notebook -->
-        <div class="mt-6">
-          <div class="text-xs uppercase tracking-widest text-zinc-500 font-bold mb-3">
+        <div>
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:#71717a;font-weight:800;margin-bottom:8px;">
             Names Written in This Book (<span id="book-total-count">1</span>)
           </div>
-          <ul id="book-entries-list" class="space-y-1"></ul>
+          <ul id="book-entries-list" class="book-list"></ul>
         </div>
       </div>
 
-      <!-- Footer Actions -->
-      <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-500 px-1">
-        <span>GoonPigs • Building in progress...</span>
-        <div class="flex gap-3">
-          <button onclick="replayIntro()" class="text-zinc-400 hover:text-white underline cursor-pointer">Replay Video</button>
-          <button onclick="changeMyName()" class="text-zinc-400 hover:text-white underline cursor-pointer">Change ID Name</button>
-          <button onclick="logout()" class="text-red-400 hover:text-red-300 underline cursor-pointer">Logout</button>
+      <div class="book-footer">
+        <span>GoonPigs v4.0 &bull; Building in progress...</span>
+        <div>
+          <button class="link-btn" onclick="replayIntro()">Replay Video</button>
+          <button class="link-btn" onclick="changeMyName()">Change ID Name</button>
+          <button class="link-btn red" onclick="logout()">Logout</button>
         </div>
       </div>
 
     </div>
   </section>
 
-  <!-- ===================== SCRIPT ===================== -->
+  <!-- ===================== SELF-CONTAINED JAVASCRIPT ===================== -->
   <script>
-    const SUPABASE_URL = 'https://xbrcsyigatuapvveotlw.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_aJ2dnn349ZizitPRYNjScA_GOtNzrRc';
+    (function () {
+      var statusEl = document.getElementById('js-status');
+      if (statusEl) statusEl.textContent = 'GoonPigs v4.0 \u2022 Ready';
+    })();
 
-    const TOKEN_KEY = 'gp_access_token';
-    const EMAIL_KEY = 'gp_user_email';
-    const NAME_KEY  = 'gp_member_name';
-    const DATE_KEY  = 'gp_member_date';
-    const LIST_KEY  = 'gp_local_members';
+    var SUPABASE_URL = 'https://xbrcsyigatuapvveotlw.supabase.co';
+    var SUPABASE_KEY = 'sb_publishable_aJ2dnn349ZizitPRYNjScA_GOtNzrRc';
 
-    let currentToken = '';
-    let currentEmail = '';
-    let videoLocked = false;
+    var TOKEN_KEY = 'gp_access_token';
+    var EMAIL_KEY = 'gp_user_email';
+    var NAME_KEY  = 'gp_member_name';
+    var DATE_KEY  = 'gp_member_date';
+    var LIST_KEY  = 'gp_local_members';
 
-    // Block keyboard skipping while intro video plays
-    window.addEventListener('keydown', function (e) {
-      if (!videoLocked) return;
-      const blocked = [' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'k', 'K', 'm', 'M', 'f', 'F', 'Escape'];
-      if (blocked.includes(e.key)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }, true);
+    var memStore = {};
+    var currentToken = '';
+    var currentEmail = '';
+    var videoLocked = false;
 
-    function showOnly(screenId) {
-      ['screen-login', 'screen-video', 'screen-name', 'screen-notebook'].forEach(id => {
-        document.getElementById(id).classList.toggle('hidden', id !== screenId);
-      });
+    function safeGet(key) {
+      try { return window.localStorage.getItem(key) || memStore[key] || ''; }
+      catch (e) { return memStore[key] || ''; }
+    }
+    function safeSet(key, val) {
+      memStore[key] = val;
+      try { window.localStorage.setItem(key, val); } catch (e) {}
+    }
+    function safeRemove(key) {
+      delete memStore[key];
+      try { window.localStorage.removeItem(key); } catch (e) {}
     }
 
     function showAuthError(msg) {
-      const el = document.getElementById('auth-error');
-      el.textContent = msg;
-      el.classList.remove('hidden');
+      var el = document.getElementById('auth-error');
+      if (el) {
+        el.textContent = msg;
+        el.style.display = 'block';
+      }
+    }
+
+    window.onerror = function (msg, src, line) {
+      showAuthError('Error (line ' + line + '): ' + msg);
+    };
+
+    function showOnly(screenId) {
+      var ids = ['screen-login', 'screen-video', 'screen-name', 'screen-notebook'];
+      for (var i = 0; i < ids.length; i++) {
+        var el = document.getElementById(ids[i]);
+        if (el) {
+          el.style.display = (ids[i] === screenId) ? 'flex' : 'none';
+        }
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function parseJwt(token) {
       try {
-        let base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        var parts = token.split('.');
+        if (parts.length < 2) return null;
+        var base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
         while (base64.length % 4) base64 += '=';
         return JSON.parse(atob(base64));
       } catch (e) {
@@ -268,324 +587,319 @@
       }
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, ''');
+    function getParamFromUrl(name) {
+      var re = new RegExp('[#&?]' + name + '=([^&]+)');
+      var m = window.location.href.match(re);
+      return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
     }
 
-    // ===== INTRO VIDEO LOGIC =====
+    // Block keyboard skip/pause while intro video is playing
+    window.addEventListener('keydown', function (e) {
+      if (!videoLocked) return;
+      var blocked = [' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'k', 'K', 'm', 'M', 'f', 'F', 'Escape'];
+      if (blocked.indexOf(e.key) !== -1) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
     function startIntroVideo() {
       showOnly('screen-video');
       videoLocked = true;
 
-      const video = document.getElementById('intro-video');
-      const blocker = document.getElementById('video-blocker');
-      const unmuteBtn = document.getElementById('unmute-btn');
-      const missingMsg = document.getElementById('video-missing-msg');
-      const endOverlay = document.getElementById('video-end-overlay');
+      var video = document.getElementById('intro-video');
+      var blocker = document.getElementById('video-blocker');
+      var unmuteBtn = document.getElementById('unmute-btn');
+      var missingMsg = document.getElementById('video-missing');
+      var endOverlay = document.getElementById('video-end-overlay');
 
-      blocker.classList.remove('hidden');
-      unmuteBtn.classList.add('hidden');
-      missingMsg.classList.add('hidden');
-      endOverlay.classList.add('hidden');
+      blocker.style.display = 'block';
+      unmuteBtn.style.display = 'none';
+      missingMsg.style.display = 'none';
+      endOverlay.style.display = 'none';
 
-      video.currentTime = 0;
+      try { video.currentTime = 0; } catch (e) {}
       video.muted = false;
 
       video.onended = function () {
         videoLocked = false;
-        blocker.classList.add('hidden');
-        unmuteBtn.classList.add('hidden');
-        endOverlay.classList.remove('hidden');
+        blocker.style.display = 'none';
+        unmuteBtn.style.display = 'none';
+        endOverlay.style.display = 'flex';
       };
 
       video.onerror = function () {
         videoLocked = false;
-        blocker.classList.add('hidden');
-        unmuteBtn.classList.add('hidden');
-        missingMsg.classList.remove('hidden');
-        setTimeout(() => {
-          endOverlay.classList.remove('hidden');
-        }, 2500);
+        blocker.style.display = 'none';
+        unmuteBtn.style.display = 'none';
+        missingMsg.style.display = 'flex';
+        setTimeout(function () {
+          endOverlay.style.display = 'flex';
+        }, 2200);
       };
 
-      // Prevent pausing via OS media keys while locked
       video.onpause = function () {
         if (videoLocked && !video.ended) {
-          video.play().catch(() => {});
+          try { video.play(); } catch (e) {}
         }
       };
 
-      // Try autoplay with sound first; fallback to muted + Unmute button if browser blocks sound
-      const playPromise = video.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(() => {
-          video.muted = true;
-          video.play().then(() => {
-            unmuteBtn.classList.remove('hidden');
-          }).catch(() => {
-            // If autoplay is completely blocked, show START button
-            videoLocked = false;
-            blocker.classList.add('hidden');
-            endOverlay.classList.remove('hidden');
+      try {
+        var playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(function () {
+            video.muted = true;
+            var p2 = video.play();
+            if (p2 && typeof p2.then === 'function') {
+              p2.then(function () {
+                unmuteBtn.style.display = 'block';
+              }).catch(function () {
+                videoLocked = false;
+                blocker.style.display = 'none';
+                endOverlay.style.display = 'flex';
+              });
+            }
           });
-        });
+        }
+      } catch (e) {
+        videoLocked = false;
+        blocker.style.display = 'none';
+        endOverlay.style.display = 'flex';
       }
     }
 
     function unmuteIntroVideo() {
-      const video = document.getElementById('intro-video');
+      var video = document.getElementById('intro-video');
       video.muted = false;
-      document.getElementById('unmute-btn').classList.add('hidden');
+      document.getElementById('unmute-btn').style.display = 'none';
     }
 
     function replayIntro() {
       startIntroVideo();
     }
 
-    async function goAfterVideo() {
-      const video = document.getElementById('intro-video');
-      video.pause();
-      videoLocked = false;
-
-      // Check if user already chose a name (cloud first, then local)
-      const existing = await fetchMyCloudMember();
-      if (existing && existing.display_name) {
-        localStorage.setItem(NAME_KEY, existing.display_name);
-        localStorage.setItem(DATE_KEY, existing.created_at || new Date().toISOString());
-        openNotebook(existing.display_name, existing.created_at);
-        return;
-      }
-
-      const savedName = localStorage.getItem(NAME_KEY);
-      if (savedName) {
-        openNotebook(savedName, localStorage.getItem(DATE_KEY));
-        return;
-      }
-
-      document.getElementById('name-user-email').textContent = currentEmail || 'Google User';
-      document.getElementById('member-name-input').value = '';
-      showOnly('screen-name');
-      document.getElementById('member-name-input').focus();
-    }
-
-    function changeMyName() {
-      document.getElementById('name-user-email').textContent = currentEmail || 'Google User';
-      document.getElementById('member-name-input').value = localStorage.getItem(NAME_KEY) || '';
-      showOnly('screen-name');
-      document.getElementById('member-name-input').focus();
-    }
-
-    // ===== SAVE & LOAD MEMBER NAMES (SUPABASE + LOCAL FALLBACK) =====
-    async function fetchMyCloudMember() {
-      if (!currentEmail || !currentToken) return null;
+    function fetchUserEmailInBg(token) {
+      if (currentEmail || !token) return;
       try {
-        const url = SUPABASE_URL + '/rest/v1/members?email=eq.' + encodeURIComponent(currentEmail) + '&select=*';
-        const res = await fetch(url, {
-          headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': 'Bearer ' + currentToken
-          }
-        });
-        if (!res.ok) return null;
-        const rows = await res.json();
-        return rows && rows.length > 0 ? rows[0] : null;
-      } catch (e) {
-        return null;
-      }
+        fetch(SUPABASE_URL + '/auth/v1/user', {
+          headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + token }
+        }).then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (u) {
+            if (u && u.email) {
+              currentEmail = u.email;
+              safeSet(EMAIL_KEY, currentEmail);
+              var el1 = document.getElementById('name-user-email');
+              var el2 = document.getElementById('book-my-email');
+              if (el1) el1.textContent = currentEmail;
+              if (el2) el2.textContent = currentEmail;
+            }
+          }).catch(function () {});
+      } catch (e) {}
     }
 
-    async function saveCloudMember(displayName) {
-      if (!currentEmail || !currentToken) return false;
-      try {
-        const res = await fetch(SUPABASE_URL + '/rest/v1/members?on_conflict=email', {
-          method: 'POST',
-          headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': 'Bearer ' + currentToken,
-            'Content-Type': 'application/json',
-            'Prefer': 'resolution=merge-duplicates'
-          },
-          body: JSON.stringify({
-            email: currentEmail,
-            display_name: displayName
-          })
-        });
-        return res.ok;
-      } catch (e) {
-        return false;
-      }
+    function fetchMyCloudMember() {
+      if (!currentEmail || !currentToken) return Promise.resolve(null);
+      var url = SUPABASE_URL + '/rest/v1/members?email=eq.' + encodeURIComponent(currentEmail) + '&select=*';
+      return fetch(url, {
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + currentToken }
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rows) { return (rows && rows.length > 0) ? rows[0] : null; })
+        .catch(function () { return null; });
     }
 
-    async function fetchAllCloudMembers() {
-      if (!currentToken) return null;
-      try {
-        const res = await fetch(SUPABASE_URL + '/rest/v1/members?select=display_name,created_at&order=created_at.asc', {
-          headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': 'Bearer ' + currentToken
-          }
-        });
-        if (!res.ok) return null;
-        return await res.json();
-      } catch (e) {
-        return null;
-      }
+    function saveCloudMember(displayName) {
+      if (!currentEmail || !currentToken) return Promise.resolve(false);
+      return fetch(SUPABASE_URL + '/rest/v1/members?on_conflict=email', {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + currentToken,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({ email: currentEmail, display_name: displayName })
+      }).then(function (r) { return r.ok; })
+        .catch(function () { return false; });
+    }
+
+    function fetchAllCloudMembers() {
+      if (!currentToken) return Promise.resolve(null);
+      return fetch(SUPABASE_URL + '/rest/v1/members?select=display_name,created_at&order=created_at.asc', {
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + currentToken }
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; });
     }
 
     function saveLocalMember(displayName, isoDate) {
-      let list = [];
-      try { list = JSON.parse(localStorage.getItem(LIST_KEY) || '[]'); } catch (e) {}
-      const idx = list.findIndex(m => m.email === currentEmail);
-      if (idx >= 0) {
-        list[idx].display_name = displayName;
-      } else {
+      var list = [];
+      try { list = JSON.parse(safeGet(LIST_KEY) || '[]'); } catch (e) { list = []; }
+      var found = false;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].email === currentEmail) {
+          list[i].display_name = displayName;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
         list.push({ email: currentEmail, display_name: displayName, created_at: isoDate });
       }
-      localStorage.setItem(LIST_KEY, JSON.stringify(list));
+      safeSet(LIST_KEY, JSON.stringify(list));
     }
 
-    async function submitMemberName() {
-      const input = document.getElementById('member-name-input');
-      const errEl = document.getElementById('name-error');
-      const btn = document.getElementById('save-name-btn');
-      const name = input.value.trim();
+    function goAfterVideo() {
+      var video = document.getElementById('intro-video');
+      try { video.pause(); } catch (e) {}
+      videoLocked = false;
+
+      fetchMyCloudMember().then(function (existing) {
+        if (existing && existing.display_name) {
+          safeSet(NAME_KEY, existing.display_name);
+          safeSet(DATE_KEY, existing.created_at || new Date().toISOString());
+          openNotebook(existing.display_name, existing.created_at);
+          return;
+        }
+
+        var savedName = safeGet(NAME_KEY);
+        if (savedName) {
+          openNotebook(savedName, safeGet(DATE_KEY));
+          return;
+        }
+
+        document.getElementById('name-user-email').textContent = currentEmail || 'Verified Google Account';
+        document.getElementById('member-name-input').value = '';
+        showOnly('screen-name');
+        document.getElementById('member-name-input').focus();
+      });
+    }
+
+    function changeMyName() {
+      document.getElementById('name-user-email').textContent = currentEmail || 'Verified Google Account';
+      document.getElementById('member-name-input').value = safeGet(NAME_KEY) || '';
+      showOnly('screen-name');
+      document.getElementById('member-name-input').focus();
+    }
+
+    function submitMemberName() {
+      var input = document.getElementById('member-name-input');
+      var errEl = document.getElementById('name-error');
+      var btn = document.getElementById('save-name-btn');
+      var name = (input.value || '').trim();
 
       if (name.length < 2) {
         errEl.textContent = 'Please enter a name (at least 2 characters).';
-        errEl.classList.remove('hidden');
+        errEl.style.display = 'block';
         return;
       }
-      errEl.classList.add('hidden');
+      errEl.style.display = 'none';
       btn.disabled = true;
       btn.textContent = 'Writing in the book...';
 
-      const nowIso = new Date().toISOString();
-      localStorage.setItem(NAME_KEY, name);
-      localStorage.setItem(DATE_KEY, nowIso);
+      var nowIso = new Date().toISOString();
+      safeSet(NAME_KEY, name);
+      safeSet(DATE_KEY, nowIso);
       saveLocalMember(name, nowIso);
 
-      // Save to Supabase database if table exists
-      await saveCloudMember(name);
-
-      btn.disabled = false;
-      btn.textContent = 'Write My Name in the Book';
-      openNotebook(name, nowIso);
+      saveCloudMember(name).then(function () {
+        btn.disabled = false;
+        btn.textContent = 'Write My Name in the Book';
+        openNotebook(name, nowIso);
+      });
     }
 
-    async function openNotebook(myName, isoDate) {
+    function openNotebook(myName, isoDate) {
       showOnly('screen-notebook');
 
-      const d = isoDate ? new Date(isoDate) : new Date();
-      const formattedDate = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+      var d = isoDate ? new Date(isoDate) : new Date();
+      var formattedDate = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
       document.getElementById('book-my-name').textContent = myName;
       document.getElementById('book-my-email').textContent = currentEmail || 'Verified Google Account';
       document.getElementById('book-my-date').textContent = formattedDate;
 
-      // Try loading all friends' names from Supabase; fallback to local list
-      let entries = await fetchAllCloudMembers();
-      if (!entries || entries.length === 0) {
-        try { entries = JSON.parse(localStorage.getItem(LIST_KEY) || '[]'); } catch (e) { entries = []; }
-        if (entries.length === 0) {
-          entries = [{ display_name: myName, created_at: d.toISOString() }];
+      fetchAllCloudMembers().then(function (entries) {
+        if (!entries || entries.length === 0) {
+          try { entries = JSON.parse(safeGet(LIST_KEY) || '[]'); } catch (e) { entries = []; }
+          if (!entries || entries.length === 0) {
+            entries = [{ display_name: myName, created_at: d.toISOString() }];
+          }
         }
-      }
 
-      document.getElementById('book-total-count').textContent = entries.length;
-      const ul = document.getElementById('book-entries-list');
-      ul.innerHTML = entries.map((item, i) => {
-        const dt = item.created_at ? new Date(item.created_at).toLocaleDateString() : formattedDate;
-        return `
-          <li class="flex items-center justify-between text-zinc-800 leading-9 border-b border-blue-200/60">
-            <span class="handwriting text-2xl font-bold">
-              <span class="text-zinc-400 text-lg mr-2">#${String(i + 1).padStart(2, '0')}</span>
-              ${escapeHtml(item.display_name)}
-            </span>
-            <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-              Recognized • ${escapeHtml(dt)}
-            </span>
-          </li>`;
-      }).join('');
+        document.getElementById('book-total-count').textContent = entries.length;
+        var html = '';
+        for (var i = 0; i < entries.length; i++) {
+          var item = entries[i];
+          var dt = item.created_at ? new Date(item.created_at).toLocaleDateString() : formattedDate;
+          var num = (i + 1 < 10 ? '0' : '') + (i + 1);
+          html += '<li>'
+            + '<span class="handwriting" style="font-size:20px;font-weight:700;color:#18181b;">'
+            + '<span style="color:#a1a1aa;font-size:14px;margin-right:8px;">#' + num + '</span>'
+            + escapeHtml(item.display_name)
+            + '</span>'
+            + '<span style="font-size:11px;font-weight:700;color:#047857;background:#d1fae5;padding:2px 8px;border-radius:999px;white-space:nowrap;">'
+            + 'Recognized &bull; ' + escapeHtml(dt)
+            + '</span>'
+            + '</li>';
+        }
+        document.getElementById('book-entries-list').innerHTML = html;
+      });
     }
 
     function logout() {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(EMAIL_KEY);
-      localStorage.removeItem(NAME_KEY);
-      localStorage.removeItem(DATE_KEY);
+      safeRemove(TOKEN_KEY);
+      safeRemove(EMAIL_KEY);
+      safeRemove(NAME_KEY);
+      safeRemove(DATE_KEY);
       currentToken = '';
       currentEmail = '';
       videoLocked = false;
-      const video = document.getElementById('intro-video');
-      if (video) video.pause();
+      var video = document.getElementById('intro-video');
+      if (video) { try { video.pause(); } catch (e) {} }
       showOnly('screen-login');
     }
 
-    // ===== HANDLE GOOGLE LOGIN TOKEN ON LOAD =====
-    async function handleAuthOnLoad() {
-      const hashStr = window.location.hash.replace(/^#/, '');
-      const hashParams = new URLSearchParams(hashStr);
-      const searchParams = new URLSearchParams(window.location.search);
-
-      const err = hashParams.get('error_description') || searchParams.get('error_description') || hashParams.get('error') || searchParams.get('error');
+    function handleAuth() {
+      var err = getParamFromUrl('error_description') || getParamFromUrl('error');
       if (err) {
         showAuthError('Login error: ' + err);
-        window.history.replaceState(null, '', window.location.pathname);
+        try { window.history.replaceState(null, '', window.location.pathname); } catch (e) {}
         return;
       }
 
-      // 1. Fresh return from Google Login (#access_token=...)
-      const hashToken = hashParams.get('access_token');
+      var hashToken = getParamFromUrl('access_token');
       if (hashToken) {
         currentToken = hashToken;
-        localStorage.setItem(TOKEN_KEY, hashToken);
+        safeSet(TOKEN_KEY, hashToken);
 
-        const payload = parseJwt(hashToken);
+        var payload = parseJwt(hashToken);
         currentEmail = (payload && payload.email) ? payload.email : '';
+        if (currentEmail) safeSet(EMAIL_KEY, currentEmail);
+        else fetchUserEmailInBg(hashToken);
 
-        // Backup: fetch email directly from Supabase if JWT didn't include it
-        if (!currentEmail) {
-          try {
-            const r = await fetch(SUPABASE_URL + '/auth/v1/user', {
-              headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + hashToken }
-            });
-            if (r.ok) {
-              const u = await r.json();
-              currentEmail = u.email || '';
-            }
-          } catch (_) {}
-        }
-
-        if (currentEmail) localStorage.setItem(EMAIL_KEY, currentEmail);
-        window.history.replaceState(null, '', window.location.pathname);
+        try { window.history.replaceState(null, '', window.location.pathname); } catch (e) {}
         startIntroVideo();
         return;
       }
 
-      // 2. Returning user already logged in
-      const savedToken = localStorage.getItem(TOKEN_KEY);
+      var savedToken = safeGet(TOKEN_KEY);
       if (savedToken) {
-        const payload = parseJwt(savedToken);
-        const now = Math.floor(Date.now() / 1000);
-        if (!payload || !payload.exp || payload.exp > now) {
+        var p = parseJwt(savedToken);
+        var now = Math.floor(Date.now() / 1000);
+        if (!p || !p.exp || p.exp > now) {
           currentToken = savedToken;
-          currentEmail = (payload && payload.email) || localStorage.getItem(EMAIL_KEY) || '';
+          currentEmail = (p && p.email) || safeGet(EMAIL_KEY) || '';
+          if (!currentEmail) fetchUserEmailInBg(savedToken);
           startIntroVideo();
           return;
         }
-        localStorage.removeItem(TOKEN_KEY);
+        safeRemove(TOKEN_KEY);
       }
 
       showOnly('screen-login');
     }
 
-    window.addEventListener('hashchange', handleAuthOnLoad);
-    handleAuthOnLoad();
+    window.addEventListener('hashchange', handleAuth);
+    handleAuth();
   </script>
 </body>
 </html>
