@@ -510,6 +510,9 @@
     </div>
   </section>
 
+<!-- ===================== 5. CHAT SCREEN ===================== -->
+  <section id="screen-chat" class="screen"></section>
+
   <!-- ===================== SELF-CONTAINED JAVASCRIPT ===================== -->
   <script>
     (function () {
@@ -557,7 +560,7 @@
     };
 
     function showOnly(screenId) {
-      var ids = ['screen-login', 'screen-video', 'screen-name', 'screen-notebook'];
+      var ids = ['screen-login', 'screen-video', 'screen-name', 'screen-notebook', 'screen-chat'];
       for (var i = 0; i < ids.length; i++) {
         var el = document.getElementById(ids[i]);
         if (el) {
@@ -901,5 +904,6 @@
     window.addEventListener('hashchange', handleAuth);
     handleAuth();
   </script>
+  <script src="./chat.js"></script>
 </body>
 </html>
