@@ -18,7 +18,7 @@ var METER_TITLE     = 'EDGING METER';      // মিটারের নাম �
 //  3. প্রতিটা কার্ডের id যেন আলাদা হয় (যেমন: 'c1', 'c2', 'c3', 'c4'...)।
 // ============================================================================
 var CARDS_DECK = [
-  { id: 'c1', name: 'Scarlett Johansson', type: 'image', src: 'https://cdn.discordapp.com/attachments/1581041020261638289/1582220129956143245/RDT_20260120_192835.mp4?ex=6b31c6d3&is=6b307553&hm=67d7ef222629fba395d9d3337ecae1540db29887fdcc60f532f961afbaddba87&' },
+  { id: 'c1', name: 'Anya Taylor-Joy', type: 'image', src: '1.mp4' },
   { id: 'c2', name: 'Card 2 (Demo Photo)', type: 'image', src: 'https://placehold.co/600x800/18181b/a855f7?text=Card+2' },
   { id: 'c3', name: 'Card 3 (Intro Video)', type: 'video', src: './intro.mp4' }
   // নিচে এভাবে নতুন ছবি বা ভিডিও অ্যাড করো (আগের লাইনের শেষে কমা ',' দিতে ভুলো না):
