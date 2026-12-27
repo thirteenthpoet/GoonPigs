@@ -872,7 +872,10 @@
       var hashToken = getParamFromUrl('access_token');
       if (hashToken) {
         currentToken = hashToken;
+      
         safeSet(TOKEN_KEY, hashToken);
+        var hashRefresh = getParamFromUrl('refresh_token');
+        if (hashRefresh) safeSet('gp_refresh_token', hashRefresh);
 
         var payload = parseJwt(hashToken);
         currentEmail = (payload && payload.email) ? payload.email : '';
@@ -908,5 +911,6 @@
   <script src="./battle.js"></script>
   <script src="./cards.js"></script>
   <script src="./ffa.js"></script>
+  <script src="./profile.js"></script>
 </body>
 </html>
