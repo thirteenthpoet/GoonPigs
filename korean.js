@@ -348,10 +348,14 @@
     return Object.keys(progress.unlocked_cards).length;
   }
 
-  // Free Browser Korean TTS (Chrome/Android Race-Condition, GC & Voice-Freeze Proof)
+  // Universal Korean Audio Engine (Phone, Tablet, Desktop-Mode & Laptop Proof)
+  // Uses real Korean MP3 audio on phones/tablets or when OS lacks Korean voices,
+  // with automatic fallback between Cloud MP3 sources and native SpeechSynthesis.
   var krVoices = [];
   var krSpeakTimer = null;
   var krWatchdogTimer = null;
+  var krAudioEl = null;
+  var krSpeakSeq = 0;
 
   function loadKrVoices() {
     if (!('speechSynthesis' in window)) return [];
@@ -379,7 +383,6 @@
       }
     }
     if (koList.length === 0) return null;
-    // Prefer local OS voice first (Google remote voice in Chrome often stalls after 1st word)
     for (var j = 0; j < koList.length; j++) {
       if (preferRemote ? !koList[j].localService : koList[j].localService) {
         return koList[j];
@@ -388,8 +391,84 @@
     return koList[0];
   }
 
-  function runKoreanSpeech(cleanText, isRetry) {
-    if (!('speechSynthesis' in window)) return;
+  function isMobileOrTablet() {
+    // Detects phones & tablets EVEN when "Desktop site" is turned on!
+    var ua = (navigator.userAgent || '');
+    if (/Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua)) return true;
+    if (navigator.maxTouchPoints && navigator.maxTouchPoints > 0 && window.screen && Math.min(window.screen.width, window.screen.height) <= 1366) {
+      return true;
+    }
+    return false;
+  }
+
+  function getKrAudio() {
+    if (!krAudioEl) {
+      krAudioEl = document.createElement('audio');
+      krAudioEl.preload = 'auto';
+      krAudioEl.setAttribute('playsinline', '');
+      try { krAudioEl.setAttribute('referrerpolicy', 'no-referrer'); } catch (e) {}
+    }
+    return krAudioEl;
+  }
+
+  function buildKoreanMp3Urls(cleanText) {
+    var q = encodeURIComponent(cleanText.slice(0, 180));
+    return [
+      'https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ko&q=' + q,
+      'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=' + q,
+      'https://api.streamelements.com/kappa/v2/speech?voice=Seoyeon&text=' + q
+    ];
+  }
+
+  function playKoreanMp3(cleanText, seqId, fallbackToOs) {
+    var urls = buildKoreanMp3Urls(cleanText);
+    var audio = getKrAudio();
+    var idx = 0;
+
+    function tryNext() {
+      if (seqId !== krSpeakSeq) return;
+      if (idx >= urls.length) {
+        if (fallbackToOs) runNativeKoreanSpeech(cleanText, seqId, false);
+        return;
+      }
+      var srcUrl = urls[idx++];
+      audio.onerror = function () {
+        if (seqId !== krSpeakSeq) return;
+        tryNext();
+      };
+      audio.onended = function () {
+        audio.onerror = null;
+      };
+      try {
+        audio.pause();
+        audio.src = srcUrl;
+        audio.currentTime = 0;
+        audio.volume = 1.0;
+        var p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function (err) {
+            if (seqId !== krSpeakSeq) return;
+            // If autoplay blocked without gesture, do not spam next URLs
+            if (err && err.name === 'NotAllowedError') {
+              if (fallbackToOs) runNativeKoreanSpeech(cleanText, seqId, false);
+              return;
+            }
+            tryNext();
+          });
+        }
+      } catch (e) {
+        tryNext();
+      }
+    }
+
+    tryNext();
+  }
+
+  function runNativeKoreanSpeech(cleanText, seqId, allowMp3Fallback) {
+    if (!('speechSynthesis' in window)) {
+      if (allowMp3Fallback) playKoreanMp3(cleanText, seqId, false);
+      return;
+    }
     var synth = window.speechSynthesis;
     try {
       if (synth.paused) synth.resume();
@@ -398,10 +477,9 @@
       u.rate = 0.88;
       u.volume = 1.0;
 
-      var v = pickKoreanVoice(!!isRetry);
+      var v = pickKoreanVoice(false);
       if (v) u.voice = v;
 
-      // Keep global reference so Chrome GC never kills the utterance mid-speech
       window._gpActiveUtterance = u;
 
       var started = false;
@@ -414,44 +492,64 @@
       };
       u.onerror = function () {
         if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
+        if (seqId === krSpeakSeq && !started && allowMp3Fallback) {
+          playKoreanMp3(cleanText, seqId, false);
+        }
       };
 
       synth.speak(u);
-      // Chrome resume nudge in case queue got stuck in paused state
       if (synth.paused) synth.resume();
 
-      if (!isRetry) {
+      if (allowMp3Fallback) {
         if (krWatchdogTimer) clearTimeout(krWatchdogTimer);
         krWatchdogTimer = setTimeout(function () {
-          if (!started && (synth.speaking || synth.pending)) {
+          if (seqId === krSpeakSeq && !started) {
             try { synth.cancel(); } catch (e) {}
-            setTimeout(function () { runKoreanSpeech(cleanText, true); }, 80);
+            playKoreanMp3(cleanText, seqId, false);
           }
-        }, 1200);
+        }, 900);
       }
-    } catch (e) {}
+    } catch (e) {
+      if (allowMp3Fallback) playKoreanMp3(cleanText, seqId, false);
+    }
   }
 
   window.gpKrSpeak = function (text, ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     var cleanText = String(text || '').trim();
-    if (!cleanText || !('speechSynthesis' in window)) return;
-    var synth = window.speechSynthesis;
+    if (!cleanText) return;
+
+    krSpeakSeq++;
+    var mySeq = krSpeakSeq;
 
     if (krSpeakTimer) { clearTimeout(krSpeakTimer); krSpeakTimer = null; }
     if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
 
-    try {
-      if (synth.speaking || synth.pending || synth.paused) {
-        synth.cancel();
-        // Crucial 60ms delay prevents Chrome's cancel()+speak() queue-lock bug
-        krSpeakTimer = setTimeout(function () {
-          runKoreanSpeech(cleanText, false);
-        }, 65);
-      } else {
-        runKoreanSpeech(cleanText, false);
+    // Stop any previous audio
+    try { if (krAudioEl) krAudioEl.pause(); } catch (e) {}
+    if ('speechSynthesis' in window) {
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (e) {}
+    }
+
+    var hasKoVoice = !!pickKoreanVoice(false);
+
+    // On Phone/Tablet (even with Desktop Site on) OR if device has no Korean OS voice,
+    // play crisp Cloud Korean MP3 synchronously inside the tap gesture!
+    if (isMobileOrTablet() || !hasKoVoice) {
+      playKoreanMp3(cleanText, mySeq, true);
+      return;
+    }
+
+    // On Laptop with native Korean voice: use SpeechSynthesis with automatic MP3 fallback
+    krSpeakTimer = setTimeout(function () {
+      if (mySeq === krSpeakSeq) {
+        runNativeKoreanSpeech(cleanText, mySeq, true);
       }
-    } catch (e) {}
+    }, 50);
   };
 
   // ===== 3. MOUNT LAUNCH BUTTON & SHELL =====
