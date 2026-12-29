@@ -1,15 +1,18 @@
 // ============================================================================
-//  GOONPIGS HOME HUB & TELEGRAM DIRECT MESSENGER (telegram.js)
+//  GOONPIGS HOME HUB & TELEGRAM DIRECT MESSENGER (telegram.js v2.0)
 //  - Replaces Global Chat completely with 1-on-1 Telegram-style Private DMs
 //  - Search & message users by @username (changeable unlimited times)
 //  - Send Text, Photos (auto-compressed + Lightbox), & Videos (up to 50MB)
-//  - Main Interface: Responsive Wallpapers (Mobile portrait / Desktop landscape)
-//    + Stylish Live Clock, Date & Day of the Week + Launcher for all modes
+//  - Telegram-style Reply to Specific Message + Scroll-to-Original Highlight
+//  - Telegram-style Emoji Reactions on Text, Photos & Videos
+//  - Native Phone & Browser Back Button Support (SPA History Navigation)
+//  - Responsive Main Interface Wallpapers + English Clock, Date & Day
 // ============================================================================
 (function () {
   var USERNAME_KEY = 'gp_username';
   var MOBILE_BG  = './6167801065919681859.jpg';
   var DESKTOP_BG = './6167801065919681862.jpg';
+  var REACTION_EMOJIS = ['\u2764\uFE0F', '\uD83D\uDD25', '\uD83D\uDE02', '\uD83D\uDE2E', '\uD83D\uDC4D', '\uD83D\uDE08', '\uD83D\uDE2D', '\uD83D\uDE4F'];
 
   var homeActive = false;
   var tgActive = false;
@@ -32,18 +35,153 @@
   var isSendingDm = false;
   var searchQuery = '';
 
+  // Reply & Reaction state
+  var replyTarget = null;       // { id, sender_name, snippet, msg_type }
+  var openReactPickerId = null; // message id whose emoji reaction bar is open
+
+  // SPA Browser/Phone Back Button Navigation state
+  var handlingPopState = false;
+
+  function pushNavState(viewName) {
+    if (handlingPopState) return;
+    try {
+      window.history.pushState({ gpApp: true, view: viewName, ts: Date.now() }, '');
+    } catch (e) {}
+  }
+
+  function hasAnyOpenOverlay() {
+    if (openReactPickerId !== null) return true;
+    var lb = document.getElementById('tg-lightbox');
+    if (lb && lb.classList.contains('open')) return true;
+    var um = document.getElementById('tg-uname-modal');
+    if (um && um.classList.contains('open')) return true;
+    var pm = document.getElementById('gp-profile-modal');
+    if (pm && pm.classList.contains('open')) return true;
+    var s4 = document.getElementById('s4-card-modal');
+    if (s4 && s4.classList.contains('open')) return true;
+    var km = document.getElementById('kr-modal');
+    if (km && km.classList.contains('open')) return true;
+    var kr = document.getElementById('kr-shell');
+    if (kr && kr.classList.contains('active')) return true;
+    var ffa = document.getElementById('ffa-shell');
+    if (ffa && ffa.classList.contains('active')) return true;
+    if (battleModeActive) return true;
+    var tg = document.getElementById('tg-shell');
+    if (tg && tg.classList.contains('active')) return true;
+    return false;
+  }
+
+  function closeTopmostOverlay() {
+    // 1. Reaction picker popup
+    if (openReactPickerId !== null) {
+      closeReactionPicker();
+      return true;
+    }
+    // 2. Photo Lightbox
+    var lb = document.getElementById('tg-lightbox');
+    if (lb && lb.classList.contains('open')) {
+      window.gpTgCloseLightbox();
+      return true;
+    }
+    // 3. Username Modal
+    var um = document.getElementById('tg-uname-modal');
+    if (um && um.classList.contains('open')) {
+      window.gpCloseUsernameModal();
+      return true;
+    }
+    // 4. Profile Modal
+    var pm = document.getElementById('gp-profile-modal');
+    if (pm && pm.classList.contains('open')) {
+      if (typeof window.gpCloseProfile === 'function') window.gpCloseProfile();
+      else pm.classList.remove('open');
+      return true;
+    }
+    // 5. Level 1 3D Card Slab Modal
+    var s4 = document.getElementById('s4-card-modal');
+    if (s4 && s4.classList.contains('open')) {
+      if (typeof window.gpLv1CloseCardSlab === 'function') window.gpLv1CloseCardSlab();
+      else s4.classList.remove('open');
+      return true;
+    }
+    // 6. Korean Quest Modal
+    var km = document.getElementById('kr-modal');
+    if (km && km.classList.contains('open')) {
+      if (typeof window.gpKrCloseModal === 'function') window.gpKrCloseModal();
+      else km.classList.remove('open');
+      return true;
+    }
+    // 7. Korean Quest Screens (Study -> Level Hub -> Roadmap -> Home)
+    var kr = document.getElementById('kr-shell');
+    if (kr && kr.classList.contains('active')) {
+      var krBody = document.getElementById('kr-body');
+      if (krBody && krBody.querySelector('.s4-study-shell') && typeof window.gpLv1BackToHub === 'function') {
+        window.gpLv1BackToHub();
+        return true;
+      }
+      if (krBody && krBody.querySelector('.s4-root') && typeof window.gpLv1ExitToMap === 'function') {
+        window.gpLv1ExitToMap();
+        return true;
+      }
+      if (krBody && (krBody.querySelector('.kr-level-page') || krBody.querySelector('.kr-study-wrap') || krBody.querySelector('.kr-vault-wrap')) && typeof window.gpKrSwitchView === 'function') {
+        window.gpKrSwitchView('map');
+        return true;
+      }
+      if (typeof window.gpCloseKorean === 'function') window.gpCloseKorean();
+      else kr.classList.remove('active');
+      return true;
+    }
+    // 8. Free-For-All (200)
+    var ffa = document.getElementById('ffa-shell');
+    if (ffa && ffa.classList.contains('active')) {
+      if (typeof window.gpCloseFFA === 'function') window.gpCloseFFA();
+      else ffa.classList.remove('active');
+      return true;
+    }
+    // 9. Battle Mode
+    if (battleModeActive) {
+      window.gpCloseBattleMode();
+      return true;
+    }
+    // 10. Telegram Messenger (Active Chat -> Chat List -> Home)
+    var tg = document.getElementById('tg-shell');
+    if (tg && tg.classList.contains('active')) {
+      if (tg.classList.contains('tg-mobile-chat') && activePartnerEmail) {
+        window.gpTgMobileBack();
+        return true;
+      }
+      window.gpCloseTelegram();
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('popstate', function () {
+    if (!homeActive && !hasAnyOpenOverlay()) return;
+    handlingPopState = true;
+    try {
+      var closedSomething = closeTopmostOverlay();
+      // If another internal screen is still open and we hit the bottom of our history stack,
+      // push a guard entry so the next Back press steps back inside the app instead of exiting.
+      if (closedSomething && hasAnyOpenOverlay()) {
+        if (!window.history.state || !window.history.state.gpApp) {
+          try { window.history.pushState({ gpApp: true, view: 'guard', ts: Date.now() }, ''); } catch (e) {}
+        }
+      }
+    } finally {
+      handlingPopState = false;
+    }
+  });
+
   // ===== 1. BLOCK ALL GLOBAL CHAT NETWORK POLLING & HIDE GLOBAL CHAT =====
   var prevFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
     var url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
-    // Completely silence old global chat table (/rest/v1/messages)
     if (url && url.indexOf('/rest/v1/messages') !== -1) {
       return Promise.resolve(new Response('[]', {
         status: 200,
         headers: { 'Content-Type': 'application/json' }
       }));
     }
-    // Pause battle_state polling while user is on Home/Telegram to save bandwidth
     if (!battleModeActive && url && url.indexOf('/rest/v1/battle_state') !== -1 && (!init || !init.method || init.method.toUpperCase() === 'GET')) {
       return Promise.resolve(new Response('[]', {
         status: 200,
@@ -98,7 +236,7 @@
     '.gp-clock-row { display: flex; align-items: baseline; justify-content: center; gap: 6px; line-height: 1; }',
     '.gp-clock-time { font-family: "Cinzel", Georgia, serif; font-size: 52px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(180deg, #ffffff 0%, #fde68a 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 6px 28px rgba(251,191,36,0.28); }',
     '.gp-clock-ampm { font-size: 15px; font-weight: 800; letter-spacing: 2px; color: #f9a8d4; }',
-    '.gp-day-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 5px 16px; border-radius: 999px; background: linear-gradient(90deg, rgba(219,39,119,0.32), rgba(245,158,11,0.28), rgba(147,51,234,0.32)); border: 1px solid rgba(253,224,71,0.4); font-size: 13px; font-weight: 800; letter-spacing: 2.2px; text-transform: uppercase; color: #fff; }',
+    '.gp-day-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 5px 18px; border-radius: 999px; background: linear-gradient(90deg, rgba(219,39,119,0.32), rgba(245,158,11,0.28), rgba(147,51,234,0.32)); border: 1px solid rgba(253,224,71,0.4); font-size: 13px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #fff; }',
     '.gp-date-full { margin-top: 8px; font-size: 15px; font-weight: 600; letter-spacing: 1px; color: #e4e4e7; }',
     '.gp-set-uname-banner { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 12px; background: rgba(14,165,233,0.22); border: 1px solid rgba(56,189,248,0.6); color: #e0f2fe; font-size: 12px; font-weight: 700; cursor: pointer; }',
     '.gp-set-uname-banner:hover { background: rgba(14,165,233,0.38); }',
@@ -162,22 +300,63 @@
     '.tg-warn-bar { display: none; padding: 9px 14px; background: rgba(245,158,11,0.14); border-bottom: 1px solid rgba(245,158,11,0.35); color: #fbbf24; font-size: 12px; text-align: center; }',
 
     /* Messages Stream */
-    '.tg-messages { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }',
+    '.tg-messages { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }',
     '.tg-date-sep { align-self: center; margin: 8px 0 4px; padding: 4px 12px; border-radius: 999px; background: rgba(23,33,43,0.85); color: #9eb3c7; font-size: 11px; font-weight: 700; }',
-    '.tg-msg { max-width: 72%; display: flex; flex-direction: column; }',
-    '.tg-msg.out { align-self: flex-end; }',
-    '.tg-msg.in { align-self: flex-start; }',
-    '.tg-bubble { padding: 8px 12px 6px; border-radius: 15px; font-size: 14px; line-height: 1.48; word-break: break-word; white-space: pre-wrap; box-shadow: 0 2px 8px rgba(0,0,0,0.28); }',
-    '.tg-msg.out .tg-bubble { background: #2b5278; color: #fff; border-bottom-right-radius: 4px; }',
-    '.tg-msg.in .tg-bubble { background: #182533; color: #f5f5f5; border-bottom-left-radius: 4px; }',
+
+    /* Message Row + Hover/Tap Actions (Reply & React) */
+    '@keyframes tgFlashHighlight { 0% { background: rgba(42,171,238,0.38); } 100% { background: transparent; } }',
+    '.tg-msg-row { display: flex; align-items: flex-end; gap: 6px; width: 100%; padding: 2px 4px; border-radius: 14px; position: relative; }',
+    '.tg-msg-row.out { justify-content: flex-end; }',
+    '.tg-msg-row.in { justify-content: flex-start; }',
+    '.tg-msg-row.flash-hit { animation: tgFlashHighlight 1.4s ease-out; }',
+
+    '.tg-msg { max-width: 72%; display: flex; flex-direction: column; position: relative; min-width: 0; }',
+    '.tg-msg-row.out .tg-msg { align-items: flex-end; }',
+    '.tg-msg-row.in .tg-msg { align-items: flex-start; }',
+
+    '.tg-msg-actions { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.14s ease; flex-shrink: 0; margin-bottom: 4px; }',
+    '.tg-msg-row:hover .tg-msg-actions, .tg-msg-row.picker-open .tg-msg-actions { opacity: 1; }',
+    '.tg-act-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.1); background: rgba(23,33,43,0.92); color: #cbd5e1; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.12s, background 0.12s, color 0.12s; }',
+    '.tg-act-btn:hover { background: #2b5278; color: #fff; transform: scale(1.1); }',
+
+    '.tg-bubble { padding: 8px 12px 6px; border-radius: 15px; font-size: 14px; line-height: 1.48; word-break: break-word; white-space: pre-wrap; box-shadow: 0 2px 8px rgba(0,0,0,0.28); max-width: 100%; }',
+    '.tg-msg-row.out .tg-bubble { background: #2b5278; color: #fff; border-bottom-right-radius: 4px; }',
+    '.tg-msg-row.in .tg-bubble { background: #182533; color: #f5f5f5; border-bottom-left-radius: 4px; }',
     '.tg-bubble.media-pad { padding: 5px; }',
     '.tg-media-img { max-width: 320px; width: 100%; max-height: 380px; object-fit: cover; border-radius: 11px; display: block; cursor: zoom-in; background: #0b111a; }',
     '.tg-media-vid { max-width: 340px; width: 100%; max-height: 380px; border-radius: 11px; display: block; background: #000; }',
     '.tg-caption { padding: 6px 6px 2px; font-size: 14px; line-height: 1.45; }',
     '.tg-msg-foot { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10px; color: rgba(255,255,255,0.62); margin-top: 3px; padding: 0 4px; }',
 
+    /* Quoted Reply inside Message Bubble */
+    '.tg-reply-quote { margin-bottom: 6px; padding: 5px 9px; border-left: 3px solid #5eb5f7; border-radius: 6px; background: rgba(0,0,0,0.24); cursor: pointer; text-align: left; max-width: 100%; transition: background 0.14s; }',
+    '.tg-reply-quote:hover { background: rgba(0,0,0,0.38); }',
+    '.tg-rq-name { font-size: 11px; font-weight: 800; color: #67c5ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+    '.tg-rq-text { font-size: 12px; color: rgba(255,255,255,0.78); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }',
+
+    /* Telegram Emoji Reaction Pills under Message */
+    '.tg-react-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }',
+    '.tg-react-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); background: #17212b; color: #e2e8f0; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform 0.12s, background 0.12s, border-color 0.12s; }',
+    '.tg-react-chip:hover { transform: scale(1.08); border-color: #38bdf8; }',
+    '.tg-react-chip.mine { background: rgba(42,171,238,0.28); border-color: #38bdf8; color: #fff; }',
+    '.tg-react-chip span { font-size: 11px; }',
+
+    /* Floating Telegram Reaction Picker Popover */
+    '@keyframes tgPopIn { from { opacity: 0; transform: scale(0.86) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }',
+    '.tg-react-picker { position: absolute; bottom: calc(100% + 6px); z-index: 35; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 999px; background: #1f2c3a; border: 1px solid rgba(94,181,247,0.45); box-shadow: 0 12px 32px rgba(0,0,0,0.65); animation: tgPopIn 0.16s ease-out forwards; }',
+    '.tg-msg-row.out .tg-react-picker { right: 0; }',
+    '.tg-msg-row.in .tg-react-picker { left: 0; }',
+    '.tg-emoji-opt { width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent; font-size: 19px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.12s, background 0.12s; }',
+    '.tg-emoji-opt:hover { transform: scale(1.28); background: rgba(255,255,255,0.12); }',
+    '.tg-emoji-opt.picked { background: rgba(42,171,238,0.35); }',
+
+    /* Reply Preview Bar above Composer */
+    '.tg-reply-bar { display: none; padding: 8px 14px; background: #131c26; border-top: 1px solid #242f3d; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }',
+    '.tg-reply-bar.show { display: flex; }',
+    '.tg-reply-bar-inner { flex: 1; min-width: 0; border-left: 3px solid #2aabee; padding-left: 10px; }',
+
     /* Attach Preview Tray */
-    '.tg-preview-tray { display: none; padding: 10px 16px; background: #131c26; border-top: 1px solid #242f3d; align-items: center; justify-content: space-between; gap: 12px; }',
+    '.tg-preview-tray { display: none; padding: 10px 16px; background: #131c26; border-top: 1px solid #242f3d; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }',
     '.tg-preview-tray.show { display: flex; }',
     '.tg-prev-thumb { width: 54px; height: 54px; border-radius: 10px; overflow: hidden; background: #0b111a; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }',
     '.tg-prev-thumb img, .tg-prev-thumb video { width: 100%; height: 100%; object-fit: cover; }',
@@ -217,7 +396,9 @@
     '  #tg-shell.tg-mobile-chat .tg-sidebar { display: none; }',
     '  #tg-shell:not(.tg-mobile-chat) .tg-main { display: none; }',
     '  .tg-mobile-back { display: inline-flex; }',
-    '  .tg-msg { max-width: 86%; }',
+    '  .tg-msg { max-width: 80%; }',
+    '  .tg-msg-actions { opacity: 0.78; }',
+    '  .tg-react-picker { max-width: 90vw; overflow-x: auto; }',
     '}'
   ].join('\n');
   document.head.appendChild(style);
@@ -271,7 +452,7 @@
     if (!iso) return '';
     try {
       var d = new Date(iso);
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     } catch (e) { return ''; }
   }
 
@@ -283,11 +464,18 @@
     var yest = new Date(now.getTime() - 86400000).toDateString();
     if (d.toDateString() === today) return 'Today';
     if (d.toDateString() === yest) return 'Yesterday';
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
-  // ===== 5. STYLISH LIVE DATE & DAY CLOCK =====
-  var BANGLA_DAYS = ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'];
+  function msgSnippet(m) {
+    if (!m) return '';
+    var txt = (m.content || '').trim();
+    if (m.msg_type === 'image') return txt ? ('\uD83D\uDCF7 Photo: ' + txt) : '\uD83D\uDCF7 Photo';
+    if (m.msg_type === 'video') return txt ? ('\uD83C\uDFAC Video: ' + txt) : '\uD83C\uDFAC Video';
+    return txt.length > 90 ? (txt.slice(0, 87) + '...') : txt;
+  }
+
+  // ===== 5. STYLISH LIVE ENGLISH CLOCK, DAY & DATE =====
   var EN_DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 
   function updateClockWidget() {
@@ -307,7 +495,7 @@
 
     tEl.textContent = hh + ':' + mm;
     if (aEl) aEl.textContent = ampm;
-    if (dEl) dEl.textContent = EN_DAYS[now.getDay()] + '  \u2022  ' + BANGLA_DAYS[now.getDay()];
+    if (dEl) dEl.textContent = EN_DAYS[now.getDay()];
     if (fEl) {
       fEl.textContent = now.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
     }
@@ -342,7 +530,7 @@
       nameCard.insertBefore(uBlock, saveNameBtn);
     }
 
-    // C. Main Home Hub (#gp-home-shell)
+    // C. Main Home Hub (#gp-home-shell) — NO Intro Video replay button!
     if (!document.getElementById('gp-home-shell')) {
       var home = document.createElement('div');
       home.id = 'gp-home-shell';
@@ -359,7 +547,6 @@
         + '  <div class="gp-home-top-actions">'
         + '    <button class="gp-glass-btn" onclick="window.gpOpenMyProfile()">\uD83D\uDC64 Profile</button>'
         + '    <button id="gp-clean-bg-btn" class="gp-glass-btn" title="Toggle Clean Wallpaper" onclick="window.gpToggleCleanBg()">\uD83D\uDC41\uFE0F</button>'
-        + '    <button class="gp-glass-btn" onclick="window.gpHomeReplayVideo()">\uD83C\uDFAC Video</button>'
         + '    <button class="gp-glass-btn red" onclick="window.gpLogout()">Logout</button>'
         + '  </div>'
         + '</header>'
@@ -446,7 +633,14 @@
         + '      <button class="tg-icon-btn" onclick="window.gpTgViewPartnerProfile()">Profile</button>'
         + '    </div>'
         + '    <div id="tg-warn-bar" class="tg-warn-bar"></div>'
-        + '    <div id="tg-messages" class="tg-messages"></div>'
+        + '    <div id="tg-messages" class="tg-messages" onclick="window.gpTgBgClick(event)"></div>'
+        + '    <div id="tg-reply-bar" class="tg-reply-bar">'
+        + '      <div class="tg-reply-bar-inner">'
+        + '        <div id="tg-rb-name" style="font-size:12px;font-weight:800;color:#5eb5f7;">Replying to...</div>'
+        + '        <div id="tg-rb-text" style="font-size:12px;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>'
+        + '      </div>'
+        + '      <button class="tg-icon-btn" onclick="window.gpTgCancelReply()">\u2715</button>'
+        + '    </div>'
         + '    <div id="tg-preview-tray" class="tg-preview-tray">'
         + '      <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;">'
         + '        <div id="tg-prev-thumb" class="tg-prev-thumb"></div>'
@@ -592,7 +786,7 @@
           if (t && t.indexOf('duplicate') !== -1) {
             return { ok: false, msg: 'এই @username অন্য কেউ নিয়ে নিয়েছে! আরেকটা দাও।' };
           }
-          return { ok: false, msg: 'সেভ হয়নি (' + r.status + ') — আগে Supabase-এ Telegram SQL কোডটা রান করো।' };
+          return { ok: false, msg: 'সেভ হয়নি (' + r.status + ') — আগে Supabase-এ SQL কোডটা রান করো।' };
         });
       }
       return r.json().then(function (rows) {
@@ -610,7 +804,10 @@
     var st = document.getElementById('tg-uname-status');
     if (inp) inp.value = myUsername() || '';
     if (st) { st.style.color = '#8b9bb0'; st.textContent = '3-24 characters: letters, numbers, underscore (_)'; }
-    if (m) m.classList.add('open');
+    if (m) {
+      if (!m.classList.contains('open')) pushNavState('uname');
+      m.classList.add('open');
+    }
     if (inp) inp.focus();
   };
 
@@ -680,6 +877,12 @@
     battleModeActive = false;
     tgActive = false;
 
+    try {
+      if (!window.history.state || !window.history.state.gpApp) {
+        window.history.replaceState({ gpApp: true, view: 'home', ts: Date.now() }, '');
+      }
+    } catch (e) {}
+
     var home = document.getElementById('gp-home-shell');
     var tg = document.getElementById('tg-shell');
     var scChat = document.getElementById('screen-chat');
@@ -714,14 +917,6 @@
     if (typeof window.gpOpenProfile === 'function') window.gpOpenProfile(myEmail());
   };
 
-  window.gpHomeReplayVideo = function () {
-    var home = document.getElementById('gp-home-shell');
-    if (home) home.classList.remove('active');
-    homeActive = false;
-    if (typeof window.gpReplayIntro === 'function') window.gpReplayIntro();
-    else if (typeof replayIntro === 'function') replayIntro();
-  };
-
   window.gpLaunchFFA = function () {
     if (typeof window.gpOpenFFA === 'function') window.gpOpenFFA();
   };
@@ -731,6 +926,7 @@
   };
 
   window.gpOpenBattleMode = function () {
+    if (!battleModeActive) pushNavState('battle');
     battleModeActive = true;
     var home = document.getElementById('gp-home-shell');
     var scChat = document.getElementById('screen-chat');
@@ -783,9 +979,7 @@
     fetchAllMyDMs();
     if (lastDmPollTimer) clearInterval(lastDmPollTimer);
     lastDmPollTimer = setInterval(function () {
-      if (tgActive) {
-        fetchAllMyDMs();
-      } else if (homeActive) {
+      if (tgActive || homeActive) {
         fetchAllMyDMs();
       }
     }, 2500);
@@ -836,6 +1030,7 @@
   }
 
   window.gpOpenTelegram = function () {
+    if (!tgActive) pushNavState('tg');
     tgActive = true;
     var tg = document.getElementById('tg-shell');
     if (tg) tg.classList.add('active');
@@ -849,6 +1044,8 @@
 
   window.gpCloseTelegram = function () {
     tgActive = false;
+    closeReactionPicker();
+    window.gpTgCancelReply();
     var tg = document.getElementById('tg-shell');
     if (tg) {
       tg.classList.remove('active');
@@ -881,7 +1078,6 @@
     if (!listEl) return;
     var me = myEmail();
 
-    // 1. SEARCH MODE (Search by @username or display name)
     if (searchQuery) {
       var qClean = searchQuery.toLowerCase().replace(/^@+/, '');
       var matches = allUsers.filter(function (u) {
@@ -916,7 +1112,6 @@
       return;
     }
 
-    // 2. RECENT CONVERSATIONS MODE
     var convMap = {};
     for (var i = 0; i < allDMs.length; i++) {
       var m = allDMs[i];
@@ -971,7 +1166,6 @@
       }).join('');
     }
 
-    // Show quick directory of other members below so user can easily discover @usernames
     var others = allUsers.filter(function (u) {
       var em = (u.email || '').toLowerCase();
       return em && em !== me && !convMap[em];
@@ -1001,17 +1195,21 @@
   }
 
   window.gpTgSelectChat = function (partnerEmail) {
+    var shell = document.getElementById('tg-shell');
+    var wasInMobileChat = shell && shell.classList.contains('tg-mobile-chat');
+    if (!wasInMobileChat) pushNavState('tg-chat');
+
     activePartnerEmail = (partnerEmail || '').toLowerCase();
     renderedMsgSig = '';
+    closeReactionPicker();
+    window.gpTgCancelReply();
 
-    var shell = document.getElementById('tg-shell');
     var emptyP = document.getElementById('tg-empty-pane');
     var actP = document.getElementById('tg-active-pane');
     if (shell) shell.classList.add('tg-mobile-chat');
     if (emptyP) emptyP.style.display = 'none';
     if (actP) actP.style.display = 'flex';
 
-    // Clear search after selecting a user
     if (searchQuery) {
       searchQuery = '';
       var sInp = document.getElementById('tg-search');
@@ -1039,6 +1237,8 @@
   };
 
   window.gpTgMobileBack = function () {
+    closeReactionPicker();
+    window.gpTgCancelReply();
     var shell = document.getElementById('tg-shell');
     if (shell) shell.classList.remove('tg-mobile-chat');
     activePartnerEmail = '';
@@ -1052,6 +1252,167 @@
     }
   };
 
+  // ===== 10. REPLY & EMOJI REACTIONS ENGINE =====
+  function findMessageById(msgId) {
+    for (var i = 0; i < allDMs.length; i++) {
+      if (String(allDMs[i].id) === String(msgId)) return allDMs[i];
+    }
+    return null;
+  }
+
+  function closeReactionPicker() {
+    if (openReactPickerId === null) return;
+    openReactPickerId = null;
+    var existing = document.querySelectorAll('.tg-react-picker');
+    for (var i = 0; i < existing.length; i++) existing[i].remove();
+    var rows = document.querySelectorAll('.tg-msg-row.picker-open');
+    for (var j = 0; j < rows.length; j++) rows[j].classList.remove('picker-open');
+  }
+
+  window.gpTgBgClick = function (e) {
+    if (!e || !e.target) return;
+    if (!e.target.closest('.tg-react-picker') && !e.target.closest('.tg-act-btn')) {
+      closeReactionPicker();
+    }
+  };
+
+  window.gpTgToggleReactPicker = function (msgId, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    if (String(openReactPickerId) === String(msgId)) {
+      closeReactionPicker();
+      return;
+    }
+    closeReactionPicker();
+    openReactPickerId = msgId;
+
+    var rowEl = document.getElementById('tg-msg-' + msgId);
+    if (!rowEl) return;
+    var msgBox = rowEl.querySelector('.tg-msg');
+    if (!msgBox) return;
+
+    rowEl.classList.add('picker-open');
+    var m = findMessageById(msgId);
+    var reactions = (m && m.reactions && typeof m.reactions === 'object') ? m.reactions : {};
+    var me = myEmail();
+
+    var picker = document.createElement('div');
+    picker.className = 'tg-react-picker';
+    picker.innerHTML = REACTION_EMOJIS.map(function (emj) {
+      var list = Array.isArray(reactions[emj]) ? reactions[emj] : [];
+      var picked = list.indexOf(me) !== -1;
+      return '<button class="tg-emoji-opt' + (picked ? ' picked' : '') + '" onclick="window.gpTgReact(' + msgId + ', \'' + emj + '\', event)">' + emj + '</button>';
+    }).join('');
+    msgBox.appendChild(picker);
+  };
+
+  window.gpTgReact = function (msgId, emoji, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    closeReactionPicker();
+
+    var m = findMessageById(msgId);
+    if (!m || !currentToken) return;
+
+    var me = myEmail();
+    var currentReacts = (m.reactions && typeof m.reactions === 'object' && !Array.isArray(m.reactions))
+      ? JSON.parse(JSON.stringify(m.reactions))
+      : {};
+
+    var arr = Array.isArray(currentReacts[emoji]) ? currentReacts[emoji].slice() : [];
+    var idx = arr.indexOf(me);
+    if (idx !== -1) {
+      arr.splice(idx, 1);
+      if (arr.length === 0) delete currentReacts[emoji];
+      else currentReacts[emoji] = arr;
+    } else {
+      arr.push(me);
+      currentReacts[emoji] = arr;
+    }
+
+    // Optimistic local update for instant feedback
+    m.reactions = currentReacts;
+    renderedMsgSig = '';
+    renderActiveChat(false);
+
+    window.fetch(SUPABASE_URL + '/rest/v1/direct_messages?id=eq.' + encodeURIComponent(msgId), {
+      method: 'PATCH',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + currentToken,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ reactions: currentReacts })
+    }).then(function (res) {
+      if (!res.ok) {
+        showTgWarn('Reaction save failed (' + res.status + '): আগে Supabase-এ নতুন Reply & Reaction SQL কোডটা রান করো।');
+      }
+    }).catch(function () {});
+  };
+
+  window.gpTgStartReply = function (msgId, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    closeReactionPicker();
+    var m = findMessageById(msgId);
+    if (!m) return;
+
+    var me = myEmail();
+    var senderEm = (m.sender_email || '').toLowerCase();
+    var senderName = (senderEm === me) ? myName() : getPartnerInfo(senderEm).name;
+    var snippet = msgSnippet(m);
+
+    replyTarget = {
+      id: m.id,
+      sender_name: senderName,
+      snippet: snippet,
+      msg_type: m.msg_type || 'text'
+    };
+
+    var bar = document.getElementById('tg-reply-bar');
+    var nEl = document.getElementById('tg-rb-name');
+    var tEl = document.getElementById('tg-rb-text');
+    if (nEl) nEl.textContent = 'Replying to ' + senderName;
+    if (tEl) tEl.textContent = snippet;
+    if (bar) bar.classList.add('show');
+
+    var inp = document.getElementById('tg-msg-input');
+    if (inp) inp.focus();
+  };
+
+  window.gpTgCancelReply = function () {
+    replyTarget = null;
+    var bar = document.getElementById('tg-reply-bar');
+    if (bar) bar.classList.remove('show');
+  };
+
+  window.gpTgJumpToMsg = function (targetId, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    var el = document.getElementById('tg-msg-' + targetId);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('flash-hit');
+    void el.offsetWidth;
+    el.classList.add('flash-hit');
+  };
+
+  function buildReactionsHtml(m) {
+    var reacts = (m && m.reactions && typeof m.reactions === 'object' && !Array.isArray(m.reactions)) ? m.reactions : null;
+    if (!reacts) return '';
+    var keys = Object.keys(reacts);
+    if (keys.length === 0) return '';
+
+    var me = myEmail();
+    var chips = '';
+    for (var i = 0; i < keys.length; i++) {
+      var emj = keys[i];
+      var users = Array.isArray(reacts[emj]) ? reacts[emj] : [];
+      if (users.length === 0) continue;
+      var isMine = users.indexOf(me) !== -1;
+      chips += '<button class="tg-react-chip' + (isMine ? ' mine' : '') + '" onclick="window.gpTgReact(' + m.id + ', \'' + esc(emj) + '\', event)">'
+        + esc(emj) + (users.length > 1 ? ' <span>' + users.length + '</span>' : '')
+        + '</button>';
+    }
+    return chips ? ('<div class="tg-react-list">' + chips + '</div>') : '';
+  }
+
   function renderActiveChat(forceScroll) {
     var box = document.getElementById('tg-messages');
     if (!box || !activePartnerEmail) return;
@@ -1063,12 +1424,19 @@
       return (s === me && r === activePartnerEmail) || (s === activePartnerEmail && r === me);
     });
 
-    // Avoid rebuilding DOM (and interrupting playing videos) if nothing changed
-    var sig = activePartnerEmail + '|' + thread.length + '|' + (thread.length ? (thread[thread.length - 1].id + ':' + thread[thread.length - 1].is_read) : '0');
+    // Include reactions + read status in signature so live reactions appear immediately without restarting videos
+    var sigParts = [activePartnerEmail, thread.length];
+    for (var k = 0; k < thread.length; k++) {
+      var tm = thread[k];
+      var rSig = (tm.reactions && typeof tm.reactions === 'object') ? JSON.stringify(tm.reactions) : '';
+      sigParts.push(tm.id + ':' + (tm.is_read ? 1 : 0) + ':' + rSig);
+    }
+    var sig = sigParts.join('|');
     if (!forceScroll && sig === renderedMsgSig) return;
     renderedMsgSig = sig;
+    openReactPickerId = null;
 
-    var nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 100;
+    var nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 110;
 
     if (thread.length === 0) {
       box.innerHTML = '<div style="margin:auto;text-align:center;color:#7f91a4;font-size:13px;padding:18px 24px;background:rgba(23,33,43,0.75);border-radius:16px;">No messages yet. Say hi or send a photo/video!</div>';
@@ -1090,6 +1458,16 @@
         ? (m.is_read ? '<span style="color:#5eb5f7;">\u2713\u2713</span>' : '<span>\u2713</span>')
         : '';
 
+      // Quoted Reply Header inside bubble (if this message is a reply)
+      var replyQuoteHtml = '';
+      if (m.reply_to_id || m.reply_to_text) {
+        replyQuoteHtml = ''
+          + '<div class="tg-reply-quote" onclick="window.gpTgJumpToMsg(' + (m.reply_to_id || 0) + ', event)">'
+          + '  <div class="tg-rq-name">' + esc(m.reply_to_sender || 'Message') + '</div>'
+          + '  <div class="tg-rq-text">' + esc(m.reply_to_text || '') + '</div>'
+          + '</div>';
+      }
+
       var bodyHtml = '';
       var isMedia = (m.msg_type === 'image' || m.msg_type === 'video') && m.media_url;
       if (m.msg_type === 'image' && m.media_url) {
@@ -1102,12 +1480,24 @@
         bodyHtml += esc(m.content || '');
       }
 
-      html += ''
-        + '<div class="tg-msg ' + (isOut ? 'out' : 'in') + '">'
-        + '  <div class="tg-bubble' + (isMedia ? ' media-pad' : '') + '">'
+      var actionsHtml = ''
+        + '<div class="tg-msg-actions">'
+        + '  <button class="tg-act-btn" title="React" onclick="window.gpTgToggleReactPicker(' + m.id + ', event)">\uD83D\uDE0A</button>'
+        + '  <button class="tg-act-btn" title="Reply" onclick="window.gpTgStartReply(' + m.id + ', event)">\u21A9</button>'
+        + '</div>';
+
+      var bubbleBlock = ''
+        + '<div class="tg-msg">'
+        + '  <div class="tg-bubble' + (isMedia ? ' media-pad' : '') + '" ondblclick="window.gpTgStartReply(' + m.id + ', event)">'
+        +      replyQuoteHtml
         +      bodyHtml
         + '    <div class="tg-msg-foot"><span>' + esc(formatShortTime(m.created_at)) + '</span> ' + ticks + '</div>'
         + '  </div>'
+        +    buildReactionsHtml(m)
+        + '</div>';
+
+      html += '<div id="tg-msg-' + m.id + '" class="tg-msg-row ' + (isOut ? 'out' : 'in') + '">'
+        + (isOut ? (actionsHtml + bubbleBlock) : (bubbleBlock + actionsHtml))
         + '</div>';
     }
 
@@ -1116,11 +1506,10 @@
       box.scrollTop = box.scrollHeight;
     }
 
-    // Mark incoming messages read
     markConversationRead(activePartnerEmail);
   }
 
-  // ===== 10. PHOTO & VIDEO ATTACHMENTS + SENDING IN TELEGRAM DM =====
+  // ===== 11. PHOTO & VIDEO ATTACHMENTS + SENDING IN TELEGRAM DM =====
   function stageAttachment(file) {
     if (!file) return;
     var isImg = file.type && file.type.indexOf('image/') === 0;
@@ -1193,7 +1582,6 @@
     }
   };
 
-  // Ctrl+V paste photos directly into Telegram DM
   window.addEventListener('paste', function (e) {
     if (!tgActive || !activePartnerEmail || isSendingDm) return;
     var items = e.clipboardData && e.clipboardData.items;
@@ -1277,7 +1665,7 @@
               type: isVid ? 'video' : 'image'
             });
           } else {
-            reject(new Error('Upload failed (' + xhr.status + '): আগে Supabase-এ Telegram SQL কোডটা রান করো।'));
+            reject(new Error('Upload failed (' + xhr.status + '): আগে Supabase-এ SQL কোডটা রান করো।'));
           }
         };
         xhr.onerror = function () { reject(new Error('Network error while uploading media.')); };
@@ -1292,6 +1680,7 @@
     var btn = document.getElementById('tg-send-btn');
     var text = (inp && inp.value ? inp.value : '').trim();
     var fileToSend = pendingFile;
+    var activeReply = replyTarget;
 
     if (!text && !fileToSend) return;
 
@@ -1304,6 +1693,20 @@
       : Promise.resolve({ url: null, type: 'text' });
 
     mediaStep.then(function (media) {
+      var payload = {
+        sender_email: myEmail(),
+        receiver_email: activePartnerEmail,
+        content: text,
+        msg_type: media.type,
+        media_url: media.url
+      };
+      if (activeReply) {
+        payload.reply_to_id = activeReply.id;
+        payload.reply_to_sender = activeReply.sender_name;
+        payload.reply_to_text = activeReply.snippet;
+        payload.reply_to_type = activeReply.msg_type;
+      }
+
       return window.fetch(SUPABASE_URL + '/rest/v1/direct_messages', {
         method: 'POST',
         headers: {
@@ -1311,24 +1714,19 @@
           'Authorization': 'Bearer ' + currentToken,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          sender_email: myEmail(),
-          receiver_email: activePartnerEmail,
-          content: text,
-          msg_type: media.type,
-          media_url: media.url
-        })
+        body: JSON.stringify(payload)
       });
     }).then(function (res) {
       isSendingDm = false;
       if (btn) btn.disabled = false;
       if (!res.ok) {
         return res.text().then(function (t) {
-          showTgWarn('Could not send (' + res.status + '): ' + t);
+          showTgWarn('Could not send (' + res.status + '): নতুন Reply & Reaction SQL কোডটা Supabase-এ রান করে নাও। ' + t);
         });
       }
       if (inp) inp.value = '';
       window.gpTgClearAttach();
+      window.gpTgCancelReply();
       fetchAllMyDMs().then(function () { renderActiveChat(true); });
       if (inp) inp.focus();
     }).catch(function (err) {
@@ -1344,7 +1742,10 @@
     var dl = document.getElementById('tg-lb-dl');
     if (img) img.src = url;
     if (dl) dl.href = url;
-    if (lb) lb.classList.add('open');
+    if (lb) {
+      if (!lb.classList.contains('open')) pushNavState('lightbox');
+      lb.classList.add('open');
+    }
   };
 
   window.gpTgCloseLightbox = function () {
@@ -1352,8 +1753,34 @@
     if (lb) lb.classList.remove('open');
   };
 
-  // ===== 11. HOOK FIRST-TIME ACCOUNT SETUP + LIFECYCLE =====
+  // ===== 12. WRAP ALL OTHER MODULES FOR NATIVE BACK BUTTON SUPPORT =====
+  function wrapForHistory(fnName, viewTag) {
+    var orig = window[fnName];
+    if (typeof orig !== 'function') return;
+    window[fnName] = function () {
+      pushNavState(viewTag);
+      return orig.apply(this, arguments);
+    };
+  }
+
   mountUI();
+
+  wrapForHistory('gpOpenFFA', 'ffa');
+  wrapForHistory('gpOpenKorean', 'korean');
+  wrapForHistory('gpOpenProfile', 'profile');
+  wrapForHistory('gpKrClickNode', 'kr-level');
+  wrapForHistory('gpKrStartStage', 'kr-study');
+  wrapForHistory('gpLv1OpenMission', 'lv1-study');
+  wrapForHistory('gpLv1OpenAllGrammar', 'lv1-grammar');
+  wrapForHistory('gpLv1OpenCardSlab', 'lv1-card');
+
+  var origKrSwitch = window.gpKrSwitchView;
+  if (typeof origKrSwitch === 'function') {
+    window.gpKrSwitchView = function (view) {
+      if (view === 'vault' || view === 'review') pushNavState('kr-' + view);
+      return origKrSwitch.apply(this, arguments);
+    };
+  }
 
   // Wrap submitMemberName so first-time users set Display Name + @username + Avatar together
   var prevSubmitName = window.submitMemberName;
@@ -1391,7 +1818,7 @@
     });
   };
 
-  // Override openNotebook: run background services (profile permanent login) and show our new Main Home Hub!
+  // Override openNotebook: start background services & launch Home Hub
   var prevOpenNotebook = window.openNotebook;
   window.openNotebook = function (myNameArg, isoDate) {
     if (typeof prevOpenNotebook === 'function') prevOpenNotebook(myNameArg, isoDate);
@@ -1404,7 +1831,7 @@
     }
   };
 
-  // Ensure Logout works cleanly even if chat.js was deleted from index.html
+  // Clean Logout
   var prevGpLogout = window.gpLogout;
   window.gpLogout = function () {
     stopDmPolling();
@@ -1415,6 +1842,8 @@
     activePartnerEmail = '';
     allDMs = [];
     myUserRecord = null;
+    replyTarget = null;
+    openReactPickerId = null;
     safeRemove(USERNAME_KEY);
 
     var home = document.getElementById('gp-home-shell');
@@ -1425,7 +1854,6 @@
     window.gpTgCloseLightbox();
 
     if (typeof prevGpLogout === 'function') prevGpLogout();
-    // Guarantee index.html logout() runs even if chat.js was removed
     var scLogin = document.getElementById('screen-login');
     if (scLogin && scLogin.style.display !== 'flex' && typeof window.logout === 'function') {
       window.logout();
