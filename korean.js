@@ -348,8 +348,11 @@
     return Object.keys(progress.unlocked_cards).length;
   }
 
-  // Universal Korean Audio Engine v3 (Phone, Tablet & Laptop Proof)
-  // Modes: 'auto' (Cloud MP3 on mobile/tablet OR fallback, Native TTS on desktop), 'mp3', 'os'
+  // Universal Korean Audio Engine v4 (Full-Sentence & Word Reliable on Phone, Tablet & Laptop)
+  // Fixes:
+  //  1. Stops cutting off Android OS TTS at 750ms (gives slow mobile sentences 2.6s to start)
+  //  2. Replaces Youdao (dictionary-only) as #1 Cloud MP3 with StreamElements Seoyeon (full Korean TTS)
+  //  3. Shows honest button state: Loading -> Speaking (only when audio actually plays) or Failed
   var KR_TTS_MODE_KEY = 'gp_kr_tts_mode';
   var krVoices = [];
   var krWatchdogTimer = null;
@@ -362,7 +365,7 @@
 
   window.gpKrGetTtsMode = function () { return krTtsMode; };
   window.gpKrCycleTtsMode = function () {
-    var order = ['auto', 'mp3', 'os'];
+    var order = ['auto', 'os', 'mp3'];
     var next = order[(order.indexOf(krTtsMode) + 1) % order.length];
     krTtsMode = next;
     try { window.localStorage.setItem(KR_TTS_MODE_KEY, krTtsMode); } catch (e) {}
@@ -410,12 +413,11 @@
     return krAudioEl;
   }
 
-  // Prime <audio> synchronously inside user tap so mobile browsers allow async fallback playback
+  // Unlock <audio> synchronously inside user tap so mobile browsers allow async fallback playback
   function unlockKrAudio() {
     if (krAudioUnlocked) return;
     try {
       var a = getKrAudio();
-      // Tiny valid silent WAV (44 bytes)
       a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
       a.volume = 0.01;
       var p = a.play();
@@ -429,35 +431,61 @@
     } catch (e) {}
   }
 
-  function buildKoreanMp3Urls(cleanText) {
-    var q = encodeURIComponent(cleanText.slice(0, 180));
-    return [
-      // Youdao Korean TTS: works directly in <audio> on Android/iOS/Desktop without Referer 404!
-      'https://dict.youdao.com/dictvoice?audio=' + q + '&le=ko',
-      // Backup: Google Translate TTS
-      'https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ko&q=' + q,
-      'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=' + q
-    ];
+  function getSpeakBtn(ev) {
+    try {
+      return ev && (ev.currentTarget || (ev.target && ev.target.closest && ev.target.closest('button')));
+    } catch (e) { return null; }
   }
 
-  function flashSpeakBtn(ev, label) {
+  function setSpeakBtnState(btn, state) {
+    if (!btn) return;
     try {
-      var btn = ev && (ev.currentTarget || (ev.target && ev.target.closest && ev.target.closest('button')));
-      if (!btn) return;
       if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
-      btn.style.boxShadow = '0 0 18px rgba(56,189,248,0.85)';
-      btn.style.borderColor = '#38bdf8';
-      if (label) btn.innerHTML = label;
       clearTimeout(btn._flashT);
-      btn._flashT = setTimeout(function () {
+      if (state === 'loading') {
+        btn.style.boxShadow = '0 0 12px rgba(251,191,36,0.6)';
+        btn.style.borderColor = '#fbbf24';
+        btn.innerHTML = '\u23F3 Loading...';
+      } else if (state === 'playing') {
+        btn.style.boxShadow = '0 0 18px rgba(52,211,153,0.85)';
+        btn.style.borderColor = '#34d399';
+        btn.innerHTML = '\uD83D\uDD0A Speaking';
+      } else if (state === 'error') {
+        btn.style.boxShadow = '0 0 14px rgba(244,63,94,0.7)';
+        btn.style.borderColor = '#f43f5e';
+        btn.innerHTML = '\u26A0\uFE0F No Audio';
+        btn._flashT = setTimeout(function () { setSpeakBtnState(btn, 'idle'); }, 1800);
+      } else {
         btn.style.boxShadow = '';
         btn.style.borderColor = '';
         if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
-      }, 900);
+      }
     } catch (e) {}
   }
 
-  function playKoreanMp3(cleanText, seqId, fallbackToOs) {
+  function buildKoreanMp3Urls(cleanText) {
+    var trimmed = cleanText.slice(0, 180);
+    var qFull = encodeURIComponent(trimmed);
+    // Strip punctuation for dictionary fallback
+    var noPunct = trimmed.replace(/[.,!?;:~()\[\]"']/g, ' ').replace(/\s+/g, ' ').trim();
+    var qPlain = encodeURIComponent(noPunct);
+    var isShortWord = noPunct.indexOf(' ') === -1 && noPunct.length <= 8;
+
+    var urls = [
+      // 1. StreamElements Polly Korean (Seoyeon) — handles full Korean sentences & conjugated words
+      'https://api.streamelements.com/kappa/v2/speech?voice=Seoyeon&text=' + qFull,
+      // 2. Google Translate TTS (works whenever browser does not block Referer)
+      'https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ko&q=' + qFull,
+      'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=' + qFull
+    ];
+    // 3. Youdao only as last fallback for single dictionary words (fails on full sentences)
+    if (isShortWord) {
+      urls.push('https://dict.youdao.com/dictvoice?audio=' + qPlain + '&le=ko');
+    }
+    return urls;
+  }
+
+  function playKoreanMp3(cleanText, seqId, fallbackToOs, btn) {
     var urls = buildKoreanMp3Urls(cleanText);
     var audio = getKrAudio();
     var idx = 0;
@@ -465,17 +493,35 @@
     function tryNext() {
       if (seqId !== krSpeakSeq) return;
       if (idx >= urls.length) {
-        if (fallbackToOs) runNativeKoreanSpeech(cleanText, seqId, false);
+        if (fallbackToOs) {
+          runNativeKoreanSpeech(cleanText, seqId, false, btn);
+        } else {
+          setSpeakBtnState(btn, 'error');
+        }
         return;
       }
       var srcUrl = urls[idx++];
+      var sourceTimer = setTimeout(function () {
+        if (seqId === krSpeakSeq && audio.paused) {
+          tryNext();
+        }
+      }, 3200);
+
+      audio.onplaying = function () {
+        clearTimeout(sourceTimer);
+        if (seqId === krSpeakSeq) setSpeakBtnState(btn, 'playing');
+      };
+      audio.onended = function () {
+        clearTimeout(sourceTimer);
+        audio.onerror = null;
+        if (seqId === krSpeakSeq) setSpeakBtnState(btn, 'idle');
+      };
       audio.onerror = function () {
+        clearTimeout(sourceTimer);
         if (seqId !== krSpeakSeq) return;
         tryNext();
       };
-      audio.onended = function () {
-        audio.onerror = null;
-      };
+
       try {
         audio.pause();
         audio.src = srcUrl;
@@ -484,11 +530,13 @@
         var p = audio.play();
         if (p && typeof p.catch === 'function') {
           p.catch(function () {
+            clearTimeout(sourceTimer);
             if (seqId !== krSpeakSeq) return;
             tryNext();
           });
         }
       } catch (e) {
+        clearTimeout(sourceTimer);
         tryNext();
       }
     }
@@ -496,9 +544,10 @@
     tryNext();
   }
 
-  function runNativeKoreanSpeech(cleanText, seqId, allowMp3Fallback) {
+  function runNativeKoreanSpeech(cleanText, seqId, allowMp3Fallback, btn) {
     if (!('speechSynthesis' in window)) {
-      if (allowMp3Fallback) playKoreanMp3(cleanText, seqId, false);
+      if (allowMp3Fallback) playKoreanMp3(cleanText, seqId, false, btn);
+      else setSpeakBtnState(btn, 'error');
       return;
     }
     var synth = window.speechSynthesis;
@@ -522,32 +571,45 @@
       u.onstart = function () {
         started = true;
         if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
+        if (seqId === krSpeakSeq) setSpeakBtnState(btn, 'playing');
       };
       u.onend = function () {
         if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
+        if (seqId === krSpeakSeq) setSpeakBtnState(btn, 'idle');
       };
       u.onerror = function () {
         if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
-        if (seqId === krSpeakSeq && !started && allowMp3Fallback) {
-          playKoreanMp3(cleanText, seqId, false);
+        if (seqId !== krSpeakSeq) return;
+        if (!started && allowMp3Fallback) {
+          playKoreanMp3(cleanText, seqId, false, btn);
+        } else if (!started) {
+          setSpeakBtnState(btn, 'error');
         }
       };
 
-      // Speak synchronously inside the tap gesture so Android/iOS never drops user activation
       synth.speak(u);
       if (synth.paused) synth.resume();
 
       if (allowMp3Fallback) {
         if (krWatchdogTimer) clearTimeout(krWatchdogTimer);
+        // Generous 2400ms window so Android/Tablet OS TTS has time to initialize long sentences
         krWatchdogTimer = setTimeout(function () {
           if (seqId === krSpeakSeq && !started) {
             try { synth.cancel(); } catch (e) {}
-            playKoreanMp3(cleanText, seqId, false);
+            playKoreanMp3(cleanText, seqId, false, btn);
           }
-        }, 750);
+        }, 2400);
+      } else {
+        if (krWatchdogTimer) clearTimeout(krWatchdogTimer);
+        krWatchdogTimer = setTimeout(function () {
+          if (seqId === krSpeakSeq && !started) {
+            setSpeakBtnState(btn, 'error');
+          }
+        }, 2800);
       }
     } catch (e) {
-      if (allowMp3Fallback) playKoreanMp3(cleanText, seqId, false);
+      if (allowMp3Fallback) playKoreanMp3(cleanText, seqId, false, btn);
+      else setSpeakBtnState(btn, 'error');
     }
   }
 
@@ -557,7 +619,8 @@
     var cleanText = String(text || '').trim();
     if (!cleanText) return;
 
-    flashSpeakBtn(ev, '\uD83D\uDD0A Playing...');
+    var btn = getSpeakBtn(ev);
+    setSpeakBtnState(btn, 'loading');
 
     krSpeakSeq++;
     var mySeq = krSpeakSeq;
@@ -566,23 +629,23 @@
     try { if (krAudioEl) krAudioEl.pause(); } catch (e) {}
 
     if (krTtsMode === 'mp3') {
-      playKoreanMp3(cleanText, mySeq, true);
+      playKoreanMp3(cleanText, mySeq, true, btn);
       return;
     }
     if (krTtsMode === 'os') {
-      runNativeKoreanSpeech(cleanText, mySeq, false);
+      runNativeKoreanSpeech(cleanText, mySeq, false, btn);
       return;
     }
 
     // AUTO mode:
-    // 1. Prime <audio> element inside the user gesture so fallback MP3 always plays on mobile
-    // 2. Try Cloud MP3 first if OS has no Korean voice, otherwise try Native OS TTS with 750ms auto-fallback to Youdao Cloud MP3!
+    // If device has a Korean OS voice, use native OS speech (with 2.4s fallback to Cloud MP3).
+    // If device has NO Korean OS voice, play Cloud MP3 (Seoyeon) directly.
     var hasKoVoice = !!pickKoreanVoice();
-    if (!hasKoVoice) {
-      playKoreanMp3(cleanText, mySeq, true);
-    } else {
+    if (hasKoVoice) {
       unlockKrAudio();
-      runNativeKoreanSpeech(cleanText, mySeq, true);
+      runNativeKoreanSpeech(cleanText, mySeq, true, btn);
+    } else {
+      playKoreanMp3(cleanText, mySeq, true, btn);
     }
   };
 
