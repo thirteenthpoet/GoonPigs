@@ -348,16 +348,109 @@
     return Object.keys(progress.unlocked_cards).length;
   }
 
-  // Free Browser Korean TTS
-  window.gpKrSpeak = function (text, ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    if (!text || !('speechSynthesis' in window)) return;
+  // Free Browser Korean TTS (Chrome/Android Race-Condition, GC & Voice-Freeze Proof)
+  var krVoices = [];
+  var krSpeakTimer = null;
+  var krWatchdogTimer = null;
+
+  function loadKrVoices() {
+    if (!('speechSynthesis' in window)) return [];
     try {
-      window.speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
+      var list = window.speechSynthesis.getVoices() || [];
+      if (list.length > 0) krVoices = list;
+    } catch (e) {}
+    return krVoices;
+  }
+
+  if ('speechSynthesis' in window) {
+    loadKrVoices();
+    try {
+      window.speechSynthesis.onvoiceschanged = loadKrVoices;
+    } catch (e) {}
+  }
+
+  function pickKoreanVoice(preferRemote) {
+    var list = loadKrVoices();
+    var koList = [];
+    for (var i = 0; i < list.length; i++) {
+      var lang = (list[i].lang || '').toLowerCase();
+      if (lang === 'ko-kr' || lang === 'ko_kr' || lang.indexOf('ko') === 0) {
+        koList.push(list[i]);
+      }
+    }
+    if (koList.length === 0) return null;
+    // Prefer local OS voice first (Google remote voice in Chrome often stalls after 1st word)
+    for (var j = 0; j < koList.length; j++) {
+      if (preferRemote ? !koList[j].localService : koList[j].localService) {
+        return koList[j];
+      }
+    }
+    return koList[0];
+  }
+
+  function runKoreanSpeech(cleanText, isRetry) {
+    if (!('speechSynthesis' in window)) return;
+    var synth = window.speechSynthesis;
+    try {
+      if (synth.paused) synth.resume();
+      var u = new SpeechSynthesisUtterance(cleanText);
       u.lang = 'ko-KR';
       u.rate = 0.88;
-      window.speechSynthesis.speak(u);
+      u.volume = 1.0;
+
+      var v = pickKoreanVoice(!!isRetry);
+      if (v) u.voice = v;
+
+      // Keep global reference so Chrome GC never kills the utterance mid-speech
+      window._gpActiveUtterance = u;
+
+      var started = false;
+      u.onstart = function () {
+        started = true;
+        if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
+      };
+      u.onend = function () {
+        if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
+      };
+      u.onerror = function () {
+        if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
+      };
+
+      synth.speak(u);
+      // Chrome resume nudge in case queue got stuck in paused state
+      if (synth.paused) synth.resume();
+
+      if (!isRetry) {
+        if (krWatchdogTimer) clearTimeout(krWatchdogTimer);
+        krWatchdogTimer = setTimeout(function () {
+          if (!started && (synth.speaking || synth.pending)) {
+            try { synth.cancel(); } catch (e) {}
+            setTimeout(function () { runKoreanSpeech(cleanText, true); }, 80);
+          }
+        }, 1200);
+      }
+    } catch (e) {}
+  }
+
+  window.gpKrSpeak = function (text, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    var cleanText = String(text || '').trim();
+    if (!cleanText || !('speechSynthesis' in window)) return;
+    var synth = window.speechSynthesis;
+
+    if (krSpeakTimer) { clearTimeout(krSpeakTimer); krSpeakTimer = null; }
+    if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
+
+    try {
+      if (synth.speaking || synth.pending || synth.paused) {
+        synth.cancel();
+        // Crucial 60ms delay prevents Chrome's cancel()+speak() queue-lock bug
+        krSpeakTimer = setTimeout(function () {
+          runKoreanSpeech(cleanText, false);
+        }, 65);
+      } else {
+        runKoreanSpeech(cleanText, false);
+      }
     } catch (e) {}
   };
 
