@@ -152,7 +152,7 @@
     '.kr-mode-pill { padding: 8px 14px; border-radius: 11px; border: 1px solid #27272a; background: #18181b; color: #a1a1aa; font-size: 12px; font-weight: 800; cursor: pointer; }',
     '.kr-mode-pill.active { background: linear-gradient(90deg, #06b6d4, #6366f1); color: #fff; border-color: transparent; }',
 
-    '.kr-anki-card { min-height: 310px; background: linear-gradient(145deg, #1d1d22, #121216); border: 2px solid #27272a; border-radius: 24px; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.6); transition: border-color 0.2s, transform 0.15s; }',
+    '.kr-anki-card { -webkit-tap-highlight-color: transparent; touch-action: manipulation; min-height: 310px; background: linear-gradient(145deg, #1d1d22, #121216); border: 2px solid #27272a; border-radius: 24px; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.6); transition: border-color 0.2s, transform 0.15s; }',
     '.kr-anki-card:hover { border-color: #ec4899; }',
     '.kr-korean-big { font-size: 46px; font-weight: 900; color: #fff; letter-spacing: 1px; margin-bottom: 8px; }',
     '.kr-tts-btn { padding: 8px 16px; border-radius: 999px; border: 1px solid #3f3f46; background: #27272a; color: #67e8f9; font-size: 12px; font-weight: 800; cursor: pointer; margin-top: 8px; }',
@@ -348,14 +348,26 @@
     return Object.keys(progress.unlocked_cards).length;
   }
 
-  // Universal Korean Audio Engine (Phone, Tablet, Desktop-Mode & Laptop Proof)
-  // Uses real Korean MP3 audio on phones/tablets or when OS lacks Korean voices,
-  // with automatic fallback between Cloud MP3 sources and native SpeechSynthesis.
+  // Universal Korean Audio Engine v3 (Phone, Tablet & Laptop Proof)
+  // Modes: 'auto' (Cloud MP3 on mobile/tablet OR fallback, Native TTS on desktop), 'mp3', 'os'
+  var KR_TTS_MODE_KEY = 'gp_kr_tts_mode';
   var krVoices = [];
-  var krSpeakTimer = null;
   var krWatchdogTimer = null;
   var krAudioEl = null;
   var krSpeakSeq = 0;
+  var krAudioUnlocked = false;
+  var krTtsMode = (function () {
+    try { return window.localStorage.getItem(KR_TTS_MODE_KEY) || 'auto'; } catch (e) { return 'auto'; }
+  })();
+
+  window.gpKrGetTtsMode = function () { return krTtsMode; };
+  window.gpKrCycleTtsMode = function () {
+    var order = ['auto', 'mp3', 'os'];
+    var next = order[(order.indexOf(krTtsMode) + 1) % order.length];
+    krTtsMode = next;
+    try { window.localStorage.setItem(KR_TTS_MODE_KEY, krTtsMode); } catch (e) {}
+    return krTtsMode;
+  };
 
   function loadKrVoices() {
     if (!('speechSynthesis' in window)) return [];
@@ -373,7 +385,7 @@
     } catch (e) {}
   }
 
-  function pickKoreanVoice(preferRemote) {
+  function pickKoreanVoice() {
     var list = loadKrVoices();
     var koList = [];
     for (var i = 0; i < list.length; i++) {
@@ -384,21 +396,9 @@
     }
     if (koList.length === 0) return null;
     for (var j = 0; j < koList.length; j++) {
-      if (preferRemote ? !koList[j].localService : koList[j].localService) {
-        return koList[j];
-      }
+      if (koList[j].localService) return koList[j];
     }
     return koList[0];
-  }
-
-  function isMobileOrTablet() {
-    // Detects phones & tablets EVEN when "Desktop site" is turned on!
-    var ua = (navigator.userAgent || '');
-    if (/Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua)) return true;
-    if (navigator.maxTouchPoints && navigator.maxTouchPoints > 0 && window.screen && Math.min(window.screen.width, window.screen.height) <= 1366) {
-      return true;
-    }
-    return false;
   }
 
   function getKrAudio() {
@@ -406,18 +406,55 @@
       krAudioEl = document.createElement('audio');
       krAudioEl.preload = 'auto';
       krAudioEl.setAttribute('playsinline', '');
-      try { krAudioEl.setAttribute('referrerpolicy', 'no-referrer'); } catch (e) {}
     }
     return krAudioEl;
+  }
+
+  // Prime <audio> synchronously inside user tap so mobile browsers allow async fallback playback
+  function unlockKrAudio() {
+    if (krAudioUnlocked) return;
+    try {
+      var a = getKrAudio();
+      // Tiny valid silent WAV (44 bytes)
+      a.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      a.volume = 0.01;
+      var p = a.play();
+      if (p && typeof p.then === 'function') {
+        p.then(function () {
+          krAudioUnlocked = true;
+          a.pause();
+          a.volume = 1.0;
+        }).catch(function () {});
+      }
+    } catch (e) {}
   }
 
   function buildKoreanMp3Urls(cleanText) {
     var q = encodeURIComponent(cleanText.slice(0, 180));
     return [
+      // Youdao Korean TTS: works directly in <audio> on Android/iOS/Desktop without Referer 404!
+      'https://dict.youdao.com/dictvoice?audio=' + q + '&le=ko',
+      // Backup: Google Translate TTS
       'https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ko&q=' + q,
-      'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=' + q,
-      'https://api.streamelements.com/kappa/v2/speech?voice=Seoyeon&text=' + q
+      'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q=' + q
     ];
+  }
+
+  function flashSpeakBtn(ev, label) {
+    try {
+      var btn = ev && (ev.currentTarget || (ev.target && ev.target.closest && ev.target.closest('button')));
+      if (!btn) return;
+      if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+      btn.style.boxShadow = '0 0 18px rgba(56,189,248,0.85)';
+      btn.style.borderColor = '#38bdf8';
+      if (label) btn.innerHTML = label;
+      clearTimeout(btn._flashT);
+      btn._flashT = setTimeout(function () {
+        btn.style.boxShadow = '';
+        btn.style.borderColor = '';
+        if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+      }, 900);
+    } catch (e) {}
   }
 
   function playKoreanMp3(cleanText, seqId, fallbackToOs) {
@@ -446,13 +483,8 @@
         audio.volume = 1.0;
         var p = audio.play();
         if (p && typeof p.catch === 'function') {
-          p.catch(function (err) {
+          p.catch(function () {
             if (seqId !== krSpeakSeq) return;
-            // If autoplay blocked without gesture, do not spam next URLs
-            if (err && err.name === 'NotAllowedError') {
-              if (fallbackToOs) runNativeKoreanSpeech(cleanText, seqId, false);
-              return;
-            }
             tryNext();
           });
         }
@@ -471,13 +503,17 @@
     }
     var synth = window.speechSynthesis;
     try {
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+      }
       if (synth.paused) synth.resume();
+
       var u = new SpeechSynthesisUtterance(cleanText);
       u.lang = 'ko-KR';
       u.rate = 0.88;
       u.volume = 1.0;
 
-      var v = pickKoreanVoice(false);
+      var v = pickKoreanVoice();
       if (v) u.voice = v;
 
       window._gpActiveUtterance = u;
@@ -497,6 +533,7 @@
         }
       };
 
+      // Speak synchronously inside the tap gesture so Android/iOS never drops user activation
       synth.speak(u);
       if (synth.paused) synth.resume();
 
@@ -507,7 +544,7 @@
             try { synth.cancel(); } catch (e) {}
             playKoreanMp3(cleanText, seqId, false);
           }
-        }, 900);
+        }, 750);
       }
     } catch (e) {
       if (allowMp3Fallback) playKoreanMp3(cleanText, seqId, false);
@@ -516,40 +553,37 @@
 
   window.gpKrSpeak = function (text, ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
+    if (ev && ev.preventDefault) ev.preventDefault();
     var cleanText = String(text || '').trim();
     if (!cleanText) return;
+
+    flashSpeakBtn(ev, '\uD83D\uDD0A Playing...');
 
     krSpeakSeq++;
     var mySeq = krSpeakSeq;
 
-    if (krSpeakTimer) { clearTimeout(krSpeakTimer); krSpeakTimer = null; }
     if (krWatchdogTimer) { clearTimeout(krWatchdogTimer); krWatchdogTimer = null; }
-
-    // Stop any previous audio
     try { if (krAudioEl) krAudioEl.pause(); } catch (e) {}
-    if ('speechSynthesis' in window) {
-      try {
-        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-          window.speechSynthesis.cancel();
-        }
-      } catch (e) {}
-    }
 
-    var hasKoVoice = !!pickKoreanVoice(false);
-
-    // On Phone/Tablet (even with Desktop Site on) OR if device has no Korean OS voice,
-    // play crisp Cloud Korean MP3 synchronously inside the tap gesture!
-    if (isMobileOrTablet() || !hasKoVoice) {
+    if (krTtsMode === 'mp3') {
       playKoreanMp3(cleanText, mySeq, true);
       return;
     }
+    if (krTtsMode === 'os') {
+      runNativeKoreanSpeech(cleanText, mySeq, false);
+      return;
+    }
 
-    // On Laptop with native Korean voice: use SpeechSynthesis with automatic MP3 fallback
-    krSpeakTimer = setTimeout(function () {
-      if (mySeq === krSpeakSeq) {
-        runNativeKoreanSpeech(cleanText, mySeq, true);
-      }
-    }, 50);
+    // AUTO mode:
+    // 1. Prime <audio> element inside the user gesture so fallback MP3 always plays on mobile
+    // 2. Try Cloud MP3 first if OS has no Korean voice, otherwise try Native OS TTS with 750ms auto-fallback to Youdao Cloud MP3!
+    var hasKoVoice = !!pickKoreanVoice();
+    if (!hasKoVoice) {
+      playKoreanMp3(cleanText, mySeq, true);
+    } else {
+      unlockKrAudio();
+      runNativeKoreanSpeech(cleanText, mySeq, true);
+    }
   };
 
   // ===== 3. MOUNT LAUNCH BUTTON & SHELL =====
@@ -1043,7 +1077,7 @@
 
     return ''
       + '<div style="display:flex;justify-content:space-between;font-size:12px;color:#a1a1aa;font-weight:700;"><span>Card ' + (sessionIdx + 1) + ' of ' + sessionQueue.length + '</span><span>Anki SRS Mode</span></div>'
-      + '<div class="kr-anki-card" onclick="window.gpKrFlipCard(' + (isGlobalReview ? 'true' : 'false') + ')">'
+      + '<div class="kr-anki-card" onclick="window.gpKrFlipCard(' + (isGlobalReview ? 'true' : 'false') + ', event)">'
       + '  <div class="kr-korean-big">' + esc(card.ko) + '</div>'
       + '  <button class="kr-tts-btn" onclick="window.gpKrSpeak(\'' + esc(card.ko) + '\', event)">\uD83D\uDD0A Listen</button>'
       +    backHtml
@@ -1051,7 +1085,8 @@
       + ratingRow;
   }
 
-  window.gpKrFlipCard = function (isGlobalReview) {
+  window.gpKrFlipCard = function (isGlobalReview, ev) {
+    if (ev && ev.target && ev.target.closest && ev.target.closest('button')) return;
     cardFlipped = !cardFlipped;
     if (isGlobalReview) renderAnkiReviewHub(true);
     else renderStudyView();

@@ -1633,12 +1633,18 @@
     '.s4-mode-btn:hover { color: #fff; border-color: var(--s4-accent); }',
     '.s4-mode-btn.active { color: #020617; background: linear-gradient(90deg, var(--s4-accent), var(--s4-accent2)); border-color: transparent; box-shadow: 0 0 22px var(--s4-glow); }',
 
-    /* 3D Flip Holo-Anki Card */
+    /* 3D Flip Holo-Anki Card (Touch-Safe on Phone & Tablet!) */
     '.s4-flip-scene { perspective: 1200px; width: 100%; }',
-    '.s4-flip-inner { position: relative; width: 100%; min-height: 340px; transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); transform-style: preserve-3d; cursor: pointer; }',
+    '.s4-flip-inner { position: relative; width: 100%; min-height: 320px; transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1); transform-style: preserve-3d; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }',
     '.s4-flip-inner.flipped { transform: rotateY(180deg); }',
-    '.s4-flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: linear-gradient(145deg, rgba(12,24,48,0.95), rgba(5,10,22,0.98)); border: 2px solid color-mix(in srgb, var(--s4-accent) 60%, transparent); clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px); box-shadow: 0 24px 60px rgba(0,0,0,0.7), inset 0 0 40px color-mix(in srgb, var(--s4-accent) 10%, transparent); }',
+    '.s4-flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; padding: 26px 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: linear-gradient(145deg, rgba(12,24,48,0.95), rgba(5,10,22,0.98)); border: 2px solid color-mix(in srgb, var(--s4-accent) 60%, transparent); clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px); box-shadow: 0 24px 60px rgba(0,0,0,0.7), inset 0 0 40px color-mix(in srgb, var(--s4-accent) 10%, transparent); }',
     '.s4-flip-back { transform: rotateY(180deg); border-color: var(--s4-accent2); }',
+    '.s4-flip-inner:not(.flipped) .s4-flip-back { pointer-events: none !important; visibility: hidden; }',
+    '.s4-flip-inner.flipped .s4-flip-front { pointer-events: none !important; visibility: hidden; }',
+    '.s4-audio-dock { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: center; }',
+    '.s4-speak-pill { min-height: 46px; padding: 10px 22px; border-radius: 999px; border: 1.5px solid var(--s4-accent); background: linear-gradient(90deg, rgba(14,165,233,0.22), rgba(56,189,248,0.14)); color: #e0f2fe; font-family: "Orbitron", sans-serif; font-size: 12px; font-weight: 900; letter-spacing: 0.8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; touch-action: manipulation; -webkit-tap-highlight-color: rgba(56,189,248,0.35); box-shadow: 0 6px 20px rgba(0,0,0,0.45); transition: transform 0.12s, background 0.12s; }',
+    '.s4-speak-pill:active { transform: scale(0.95); background: rgba(56,189,248,0.35); }',
+    '.s4-root .kr-tts-btn { position: relative; z-index: 25; min-height: 44px; padding: 10px 20px; touch-action: manipulation; -webkit-tap-highlight-color: rgba(56,189,248,0.35); }',
     '.s4-ko-word { font-family: "Noto Sans KR", sans-serif; font-size: 52px; font-weight: 900; color: #fff; text-shadow: 0 0 26px var(--s4-glow); line-height: 1.2; }',
     '.s4-bn-word { font-family: "Noto Sans Bengali", sans-serif; font-size: 26px; font-weight: 800; color: #fde047; margin-top: 6px; }',
     '.s4-en-word { font-family: "Rajdhani", sans-serif; font-size: 20px; font-weight: 700; color: var(--s4-accent); margin-top: 2px; }',
@@ -2077,9 +2083,13 @@
     var mood = resolveMood(pct);
     var st = LV1_STAGES[lv1StageIdx];
 
+    var ttsModeLabel = (typeof window.gpKrGetTtsMode === 'function')
+      ? window.gpKrGetTtsMode().toUpperCase()
+      : 'AUTO';
     if (navR) {
       navR.innerHTML = ''
-        + '<div style="display:flex;gap:8px;align-items:center;">'
+        + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">'
+        + '  <button id="lv1-tts-btn" class="s4-mini-btn" title="Switch Korean Voice Engine (AUTO / MP3 / OS)" onclick="window.gpLv1CycleVoice()">\uD83D\uDDE3\uFE0F VOICE: ' + ttsModeLabel + '</button>'
         + '  <button id="lv1-sfx-btn" class="s4-mini-btn" onclick="window.gpLv1ToggleSfx()">' + (sfxEnabled ? '\uD83D\uDD0A SFX ON' : '\uD83D\uDD07 SFX OFF') + '</button>'
         + '  <button class="kr-back-btn" onclick="window.gpLv1BackToHub()">&larr; Sector 04 Hub</button>'
         + '</div>';
@@ -2147,13 +2157,12 @@
       + '  <button class="s4-mini-btn" onclick="window.gpLv1ToggleRom()">' + (lv1ShowRom ? 'ROMANIZATION: ON' : 'ROMANIZATION: OFF') + '</button>'
       + '</div>'
       + '<div class="s4-flip-scene">'
-      + '  <div id="s4-flip-inner" class="s4-flip-inner' + (lv1Flipped ? ' flipped' : '') + '" onclick="window.gpLv1Flip()">'
-      + '    <div class="s4-flip-face">'
-      + '      <div style="font-family:\'Orbitron\',sans-serif;font-size:10px;letter-spacing:2px;color:var(--s4-accent);margin-bottom:14px;">KOREAN SIGNAL // TAP TO DECODE</div>'
+      + '  <div id="s4-flip-inner" class="s4-flip-inner' + (lv1Flipped ? ' flipped' : '') + '" onclick="window.gpLv1Flip(event)">'
+      + '    <div class="s4-flip-face s4-flip-front">'
+      + '      <div style="font-family:\'Orbitron\',sans-serif;font-size:10px;letter-spacing:2px;color:var(--s4-accent);margin-bottom:14px;">KOREAN SIGNAL // TAP CARD TO FLIP</div>'
       + '      <div class="s4-ko-word">' + esc(card.ko) + '</div>'
-      + (lv1ShowRom ? '<div style="font-size:15px;color:#94a3b8;margin-top:4px;">[ ' + esc(card.rom) + ' ]</div>' : '')
-      + '      <button class="kr-tts-btn" style="margin-top:18px;" onclick="window.gpKrSpeak(\'' + esc(card.ko) + '\', event)">\uD83D\uDD0A PRONOUNCE</button>'
-      + '      <div style="position:absolute;bottom:14px;font-size:11px;color:#64748b;font-family:\'Orbitron\',sans-serif;">TAP CARD TO FLIP</div>'
+      + (lv1ShowRom ? '<div style="font-size:15px;color:#94a3b8;margin-top:6px;">[ ' + esc(card.rom) + ' ]</div>' : '')
+      + '      <div style="position:absolute;bottom:14px;font-size:11px;color:#64748b;font-family:\'Orbitron\',sans-serif;">TAP CARD TO REVEAL</div>'
       + '    </div>'
       + '    <div class="s4-flip-face s4-flip-back">'
       + '      <div style="font-family:\'Noto Sans KR\',sans-serif;font-size:26px;font-weight:900;color:#fff;">' + esc(card.ko) + '</div>'
@@ -2164,10 +2173,13 @@
       + '          <div style="font-family:\'Noto Sans KR\',sans-serif;font-size:15px;font-weight:700;color:#fff;">' + esc(card.ex) + '</div>'
       + '          <div style="font-size:12px;color:#94a3b8;margin-top:4px;">' + esc(card.exTrans) + '</div>'
       + '        </div>'
-      + '        <button class="kr-tts-btn" style="margin:0;flex-shrink:0;" onclick="window.gpKrSpeak(\'' + esc(card.ex) + '\', event)">\uD83D\uDD0A</button>'
       + '      </div>'
       + '    </div>'
       + '  </div>'
+      + '</div>'
+      + '<div class="s4-audio-dock">'
+      + '  <button type="button" class="s4-speak-pill" onclick="window.gpKrSpeak(\'' + esc(card.ko) + '\', event)">\uD83D\uDD0A PRONOUNCE WORD</button>'
+      + (lv1Flipped && card.ex ? ('  <button type="button" class="s4-speak-pill" style="border-color:#fde047;color:#fef08a;" onclick="window.gpKrSpeak(\'' + esc(card.ex) + '\', event)">\uD83D\uDD0A LISTEN SENTENCE</button>') : '')
       + '</div>'
       + (lv1Flipped
           ? '<div class="s4-srs-row">'
@@ -2185,7 +2197,19 @@
     renderLv1Study();
   };
 
-  window.gpLv1Flip = function () {
+  window.gpLv1CycleVoice = function () {
+    SFX.click();
+    var mode = (typeof window.gpKrCycleTtsMode === 'function') ? window.gpKrCycleTtsMode() : 'auto';
+    var btn = document.getElementById('lv1-tts-btn');
+    if (btn) btn.textContent = '\uD83D\uDDE3\uFE0F VOICE: ' + mode.toUpperCase();
+    // Play a quick sample word so user immediately hears the active voice engine
+    if (typeof window.gpKrSpeak === 'function') {
+      window.gpKrSpeak('\uC548\uB155\uD558\uC138\uC694');
+    }
+  };
+
+  window.gpLv1Flip = function (ev) {
+    if (ev && ev.target && ev.target.closest && ev.target.closest('button, .s4-ex-box')) return;
     SFX.flip();
     lv1Flipped = !lv1Flipped;
     var card = lv1Queue[lv1Pos];
