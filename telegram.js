@@ -1,18 +1,90 @@
 // ============================================================================
-//  GOONPIGS HOME HUB & TELEGRAM DIRECT MESSENGER (telegram.js v2.0)
-//  - Replaces Global Chat completely with 1-on-1 Telegram-style Private DMs
-//  - Search & message users by @username (changeable unlimited times)
-//  - Send Text, Photos (auto-compressed + Lightbox), & Videos (up to 50MB)
-//  - Telegram-style Reply to Specific Message + Scroll-to-Original Highlight
-//  - Telegram-style Emoji Reactions on Text, Photos & Videos
-//  - Native Phone & Browser Back Button Support (SPA History Navigation)
-//  - Responsive Main Interface Wallpapers + English Clock, Date & Day
+//  GOONPIGS HOME HUB, TELEGRAM DM & ISRAEL EVENT BANNER SHOP (telegram.js v3.0)
+//  - 1-on-1 Telegram Private DMs by @username (text, photos, videos)
+//  - Full 120-Emoji Reaction Picker + Specific Message Reply & Highlight
+//  - Fixed Sticky Partner Profile Header (clickable -> full Banner Profile)
+//  - "I Cummed" (+10 Diamonds) Button in Chat + Live Diamond Economy
+//  - Discord-style Nameplates & Profile Banners ("Israel Event" 5 Exclusive Banners)
+//  - Native Phone & Browser Back Button Support (SPA History API)
 // ============================================================================
 (function () {
   var USERNAME_KEY = 'gp_username';
   var MOBILE_BG  = './6167801065919681859.jpg';
   var DESKTOP_BG = './6167801065919681862.jpg';
-  var REACTION_EMOJIS = ['\u2764\uFE0F', '\uD83D\uDD25', '\uD83D\uDE02', '\uD83D\uDE2E', '\uD83D\uDC4D', '\uD83D\uDE08', '\uD83D\uDE2D', '\uD83D\uDE4F'];
+
+  var ALL_EMOJIS = ["😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "🥲", "🥹", "☺️", "😊", "😇", "🙂", "🙃", "🙄", "😏", "😌", "😍", "🥰", "😘", "😗", "😙", "😚", "😋", "😛", "😝", "😜", "🤪", "🤨", "🧐", "🤓", "😎", "🥸", "🤩", "🥳", "😒", "😞", "😔", "😟", "😕", "🙁", "☹️", "😣", "😖", "😫", "😩", "🥺", "😢", "😭", "😤", "😠", "😡", "🤬", "🤯", "😳", "🥵", "🥶", "😶‍🌫️", "😨", "😰", "😥", "😓", "🤗", "🤔", "🫣", "🤭", "🫢", "🫡", "🤫", "🤥", "😶", "😐", "😑", "😬", "🫨", "🫠", "😮", "😯", "😲", "🥱", "😴", "🤤", "😪", "😵", "😵‍💫", "🫥", "🤐", "🥴", "🤢", "🤮", "🤧", "😷", "🤒", "🤕", "🤑", "🤠", "😈", "👿", "👹", "👺", "💀", "☠️", "💩", "🤡", "👻", "👽", "👾", "🤖", "🎃", "🫤", "🫩", "🫶", "❤️‍🔥", "❤️‍🩹", "❤️", "🔥", "👍", "💦", "💎"];
+  var EVENT_BANNERS = [
+  {
+    "id": "israel_olivia",
+    "name": "Olivia Rodrigo",
+    "subtitle": "Strength, Passion & Glamour",
+    "price": 50,
+    "tier": "EXCLUSIVE",
+    "file": "./6167801065919681901.jpg",
+    "npPos": "50% 18%",
+    "profPos": "50% 20%",
+    "c1": "#0b1a36",
+    "c2": "#1d4ed8",
+    "accent": "#93c5fd",
+    "nameGrad": "linear-gradient(90deg, #ffffff, #bfdbfe, #e2e8f0)"
+  },
+  {
+    "id": "israel_mckenna",
+    "name": "McKenna Grace",
+    "subtitle": "New Era of Israeli Fashion",
+    "price": 60,
+    "tier": "RARE",
+    "file": "./6167801065919681903.jpg",
+    "npPos": "50% 12%",
+    "profPos": "50% 15%",
+    "c1": "#0c1e3d",
+    "c2": "#2563eb",
+    "accent": "#e0f2fe",
+    "nameGrad": "linear-gradient(90deg, #ffffff, #93c5fd, #ffffff)"
+  },
+  {
+    "id": "israel_indila",
+    "name": "Indila",
+    "subtitle": "Silver Star Noir",
+    "price": 70,
+    "tier": "EPIC",
+    "file": "./6167801065919681902.jpg",
+    "npPos": "50% 24%",
+    "profPos": "50% 24%",
+    "c1": "#0f172a",
+    "c2": "#334155",
+    "accent": "#cbd5e1",
+    "nameGrad": "linear-gradient(90deg, #ffffff, #cbd5e1, #93c5fd)"
+  },
+  {
+    "id": "israel_sabrina",
+    "name": "Sabrina Carpenter",
+    "subtitle": "Born to Dominate",
+    "price": 80,
+    "tier": "ULTRA",
+    "file": "./6167801065919681900.jpg",
+    "npPos": "44% 18%",
+    "profPos": "45% 18%",
+    "c1": "#0d1633",
+    "c2": "#312e81",
+    "accent": "#a5b4fc",
+    "nameGrad": "linear-gradient(90deg, #ffffff, #c7d2fe, #fde68a)"
+  },
+  {
+    "id": "israel_dua",
+    "name": "Dua Lipa",
+    "subtitle": "The Art of Israeli Style",
+    "price": 100,
+    "tier": "MYTHIC",
+    "file": "./6167801065919681899.jpg",
+    "npPos": "50% 22%",
+    "profPos": "50% 22%",
+    "c1": "#0a1733",
+    "c2": "#1e3a8a",
+    "accent": "#fbbf24",
+    "nameGrad": "linear-gradient(90deg, #fde68a, #ffffff, #fbbf24)"
+  }
+];
 
   var homeActive = false;
   var tgActive = false;
@@ -36,12 +108,22 @@
   var searchQuery = '';
 
   // Reply & Reaction state
-  var replyTarget = null;       // { id, sender_name, snippet, msg_type }
-  var openReactPickerId = null; // message id whose emoji reaction bar is open
+  var replyTarget = null;
+  var openReactPickerId = null;
 
-  // SPA Browser/Phone Back Button Navigation state
+  // Profile & Shop modal state
+  var viewingProfileEmail = '';
   var handlingPopState = false;
 
+  function getBannerById(id) {
+    if (!id) return null;
+    for (var i = 0; i < EVENT_BANNERS.length; i++) {
+      if (EVENT_BANNERS[i].id === id) return EVENT_BANNERS[i];
+    }
+    return null;
+  }
+
+  // ===== SPA BROWSER & PHONE BACK BUTTON SUPPORT =====
   function pushNavState(viewName) {
     if (handlingPopState) return;
     try {
@@ -51,16 +133,11 @@
 
   function hasAnyOpenOverlay() {
     if (openReactPickerId !== null) return true;
-    var lb = document.getElementById('tg-lightbox');
-    if (lb && lb.classList.contains('open')) return true;
-    var um = document.getElementById('tg-uname-modal');
-    if (um && um.classList.contains('open')) return true;
-    var pm = document.getElementById('gp-profile-modal');
-    if (pm && pm.classList.contains('open')) return true;
-    var s4 = document.getElementById('s4-card-modal');
-    if (s4 && s4.classList.contains('open')) return true;
-    var km = document.getElementById('kr-modal');
-    if (km && km.classList.contains('open')) return true;
+    var ids = ['tg-lightbox', 'tg-uname-modal', 'tg-shop-modal', 'tg-user-profile-modal', 'gp-profile-modal', 's4-card-modal', 'kr-modal'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && el.classList.contains('open')) return true;
+    }
     var kr = document.getElementById('kr-shell');
     if (kr && kr.classList.contains('active')) return true;
     var ffa = document.getElementById('ffa-shell');
@@ -72,45 +149,48 @@
   }
 
   function closeTopmostOverlay() {
-    // 1. Reaction picker popup
     if (openReactPickerId !== null) {
       closeReactionPicker();
       return true;
     }
-    // 2. Photo Lightbox
     var lb = document.getElementById('tg-lightbox');
     if (lb && lb.classList.contains('open')) {
       window.gpTgCloseLightbox();
       return true;
     }
-    // 3. Username Modal
     var um = document.getElementById('tg-uname-modal');
     if (um && um.classList.contains('open')) {
       window.gpCloseUsernameModal();
       return true;
     }
-    // 4. Profile Modal
+    var sh = document.getElementById('tg-shop-modal');
+    if (sh && sh.classList.contains('open')) {
+      window.gpCloseBannerShop();
+      return true;
+    }
+    var up = document.getElementById('tg-user-profile-modal');
+    if (up && up.classList.contains('open')) {
+      window.gpCloseUserProfile();
+      return true;
+    }
     var pm = document.getElementById('gp-profile-modal');
     if (pm && pm.classList.contains('open')) {
       if (typeof window.gpCloseProfile === 'function') window.gpCloseProfile();
       else pm.classList.remove('open');
       return true;
     }
-    // 5. Level 1 3D Card Slab Modal
     var s4 = document.getElementById('s4-card-modal');
     if (s4 && s4.classList.contains('open')) {
       if (typeof window.gpLv1CloseCardSlab === 'function') window.gpLv1CloseCardSlab();
       else s4.classList.remove('open');
       return true;
     }
-    // 6. Korean Quest Modal
     var km = document.getElementById('kr-modal');
     if (km && km.classList.contains('open')) {
       if (typeof window.gpKrCloseModal === 'function') window.gpKrCloseModal();
       else km.classList.remove('open');
       return true;
     }
-    // 7. Korean Quest Screens (Study -> Level Hub -> Roadmap -> Home)
     var kr = document.getElementById('kr-shell');
     if (kr && kr.classList.contains('active')) {
       var krBody = document.getElementById('kr-body');
@@ -130,19 +210,16 @@
       else kr.classList.remove('active');
       return true;
     }
-    // 8. Free-For-All (200)
     var ffa = document.getElementById('ffa-shell');
     if (ffa && ffa.classList.contains('active')) {
       if (typeof window.gpCloseFFA === 'function') window.gpCloseFFA();
       else ffa.classList.remove('active');
       return true;
     }
-    // 9. Battle Mode
     if (battleModeActive) {
       window.gpCloseBattleMode();
       return true;
     }
-    // 10. Telegram Messenger (Active Chat -> Chat List -> Home)
     var tg = document.getElementById('tg-shell');
     if (tg && tg.classList.contains('active')) {
       if (tg.classList.contains('tg-mobile-chat') && activePartnerEmail) {
@@ -160,8 +237,6 @@
     handlingPopState = true;
     try {
       var closedSomething = closeTopmostOverlay();
-      // If another internal screen is still open and we hit the bottom of our history stack,
-      // push a guard entry so the next Back press steps back inside the app instead of exiting.
       if (closedSomething && hasAnyOpenOverlay()) {
         if (!window.history.state || !window.history.state.gpApp) {
           try { window.history.pushState({ gpApp: true, view: 'guard', ts: Date.now() }, ''); } catch (e) {}
@@ -172,7 +247,7 @@
     }
   });
 
-  // ===== 1. BLOCK ALL GLOBAL CHAT NETWORK POLLING & HIDE GLOBAL CHAT =====
+  // ===== 1. BLOCK OLD GLOBAL CHAT POLLING =====
   var prevFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
     var url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
@@ -204,13 +279,12 @@
   // ===== 3. INJECT CSS =====
   var style = document.createElement('style');
   style.textContent = [
-    /* Permanently remove old Global Chat & old mobile tabs */
     '.chat-shell, .gp-mobile-tabs { display: none !important; }',
     '#screen-chat { padding-top: 0 !important; }',
-    '#screen-chat #battle-shell { display: flex !important; width: 100% !important; height: 100vh !important; }',
+    '#screen-chat #battle-shell { display: flex !important; width: 100% !important; height: 100dvh !important; }',
 
     /* ===================== MAIN INTERFACE (HOME HUB) ===================== */
-    '#gp-home-shell { display: none; position: fixed; inset: 0; z-index: 65; flex-direction: column; justify-content: space-between; overflow: hidden; font-family: "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif; color: #fff; background-color: #07070c; background-image: url("' + DESKTOP_BG + '"); background-size: cover; background-position: center center; background-repeat: no-repeat; }',
+    '#gp-home-shell { display: none; position: fixed; inset: 0; height: 100dvh; z-index: 65; flex-direction: column; justify-content: space-between; overflow: hidden; font-family: "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif; color: #fff; background-color: #07070c; background-image: url("' + DESKTOP_BG + '"); background-size: cover; background-position: center center; background-repeat: no-repeat; }',
     '#gp-home-shell.active { display: flex; }',
     '@media (max-width: 768px) { #gp-home-shell { background-image: url("' + MOBILE_BG + '"); background-position: center top; } }',
 
@@ -218,19 +292,19 @@
     '#gp-home-shell.clean-bg .gp-home-vignette { opacity: 0.18; }',
     '#gp-home-shell.clean-bg .gp-home-mid, #gp-home-shell.clean-bg .gp-home-dock-wrap { opacity: 0.08; pointer-events: none; transition: opacity 0.3s; }',
 
-    /* Top Floating Glass Bar */
     '.gp-home-top { position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 20px; }',
-    '.gp-home-user-pill { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(12,14,24,0.62); border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); cursor: pointer; transition: border-color 0.15s, background 0.15s; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }',
-    '.gp-home-user-pill:hover { border-color: #f472b6; background: rgba(18,20,34,0.78); }',
-    '.gp-home-av { width: 38px; height: 38px; border-radius: 50%; overflow: hidden; border: 2px solid #f472b6; background: linear-gradient(135deg, #db2777, #9333ea); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; color: #fff; flex-shrink: 0; }',
+    '.gp-home-user-pill { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(12,14,24,0.68); border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); cursor: pointer; transition: border-color 0.15s, background 0.15s; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }',
+    '.gp-home-user-pill:hover { border-color: #f472b6; background: rgba(18,20,34,0.82); }',
+    '.gp-home-av { width: 38px; height: 38px; border-radius: 50%; overflow: hidden; border: 2px solid #f472b6; background: linear-gradient(135deg, #db2777, #9333ea); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; color: #fff; flex-shrink: 0; position: relative; z-index: 2; }',
     '.gp-home-av img { width: 100%; height: 100%; object-fit: cover; display: block; }',
     '.gp-home-top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }',
-    '.gp-glass-btn { padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); background: rgba(12,14,24,0.58); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #f4f4f5; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }',
-    '.gp-glass-btn:hover { border-color: #f472b6; background: rgba(24,26,42,0.82); color: #fff; }',
+    '.gp-glass-btn { padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); background: rgba(12,14,24,0.62); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #f4f4f5; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }',
+    '.gp-glass-btn:hover { border-color: #f472b6; background: rgba(24,26,42,0.86); color: #fff; }',
+    '.gp-glass-btn.diamond { border-color: rgba(56,189,248,0.65); background: linear-gradient(90deg, rgba(14,165,233,0.28), rgba(37,99,235,0.35)); color: #e0f2fe; box-shadow: 0 0 18px rgba(56,189,248,0.3); }',
+    '.gp-glass-btn.diamond:hover { border-color: #93c5fd; background: linear-gradient(90deg, rgba(14,165,233,0.45), rgba(37,99,235,0.5)); }',
     '.gp-glass-btn.red { color: #fca5a5; border-color: rgba(248,113,113,0.35); }',
     '.gp-glass-btn.red:hover { background: rgba(185,28,28,0.45); border-color: #f87171; }',
 
-    /* Stylish Date & Day Centerpiece */
     '.gp-home-mid { position: relative; z-index: 5; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 12px 20px 18px; pointer-events: none; transition: opacity 0.3s; }',
     '.gp-date-card { pointer-events: auto; text-align: center; padding: 18px 34px 20px; border-radius: 26px; background: rgba(9, 11, 20, 0.56); border: 1px solid rgba(255, 226, 168, 0.32); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 22px 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2); max-width: 500px; width: 100%; }',
     '.gp-clock-row { display: flex; align-items: baseline; justify-content: center; gap: 6px; line-height: 1; }',
@@ -239,9 +313,7 @@
     '.gp-day-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 5px 18px; border-radius: 999px; background: linear-gradient(90deg, rgba(219,39,119,0.32), rgba(245,158,11,0.28), rgba(147,51,234,0.32)); border: 1px solid rgba(253,224,71,0.4); font-size: 13px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #fff; }',
     '.gp-date-full { margin-top: 8px; font-size: 15px; font-weight: 600; letter-spacing: 1px; color: #e4e4e7; }',
     '.gp-set-uname-banner { margin-top: 12px; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 12px; background: rgba(14,165,233,0.22); border: 1px solid rgba(56,189,248,0.6); color: #e0f2fe; font-size: 12px; font-weight: 700; cursor: pointer; }',
-    '.gp-set-uname-banner:hover { background: rgba(14,165,233,0.38); }',
 
-    /* Bottom Floating Glass Dock */
     '.gp-home-dock-wrap { position: relative; z-index: 5; padding: 0 16px 22px; display: flex; justify-content: center; transition: opacity 0.3s; }',
     '.gp-home-dock { display: grid; grid-template-columns: repeat(4, minmax(115px, 165px)); gap: 12px; padding: 12px; border-radius: 24px; background: rgba(10, 12, 22, 0.68); border: 1px solid rgba(255,255,255,0.18); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 20px 55px rgba(0,0,0,0.65); max-width: 720px; width: 100%; }',
     '.gp-dock-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 14px 10px; border-radius: 17px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: #fff; cursor: pointer; transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease; }',
@@ -255,26 +327,39 @@
     '.gp-dock-sub { font-size: 10px; color: #cbd5e1; opacity: 0.85; }',
     '.gp-unread-dot { display: none; position: absolute; top: 8px; right: 10px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #2aabee; color: #fff; font-size: 11px; font-weight: 900; align-items: center; justify-content: center; box-shadow: 0 0 14px rgba(42,171,238,0.85); }',
 
-    /* ===================== TELEGRAM DIRECT MESSENGER ===================== */
-    '#tg-shell { display: none; position: fixed; inset: 0; z-index: 78; background: #0e1621; color: #f5f5f5; font-family: "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif; overflow: hidden; }',
+    /* ===================== DISCORD-STYLE NAMEPLATE BANNERS (NO SQUISH!) ===================== */
+    '@keyframes tgBannerShimmer { 0% { transform: translateX(-130%) skewX(-22deg); } 100% { transform: translateX(260%) skewX(-22deg); } }',
+    '.tg-chat-item.has-banner { position: relative; overflow: hidden; margin: 5px 8px; border-radius: 14px; border: 1px solid var(--bn-accent, rgba(147,197,253,0.55)); background: linear-gradient(95deg, var(--bn-c1, #0b1a36) 0%, var(--bn-c2, #1d4ed8) 100%); box-shadow: 0 6px 20px rgba(0,0,0,0.42), inset 0 0 16px rgba(255,255,255,0.08); }',
+    '.tg-chat-item.has-banner.selected { border-color: #ffffff; box-shadow: 0 0 0 2px var(--bn-accent, #38bdf8), 0 8px 24px rgba(0,0,0,0.55); }',
+    '.tg-np-art { position: absolute; top: 0; right: 0; width: 58%; height: 100%; object-fit: cover; pointer-events: none; z-index: 1; opacity: 0.94; -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,1) 42%, rgba(0,0,0,0.42) 72%, rgba(0,0,0,0) 100%); mask-image: linear-gradient(to left, rgba(0,0,0,1) 42%, rgba(0,0,0,0.42) 72%, rgba(0,0,0,0) 100%); }',
+    '.tg-np-sheen { position: absolute; top: 0; bottom: 0; left: 0; width: 38%; pointer-events: none; z-index: 2; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.16), transparent); animation: tgBannerShimmer 4.2s infinite; }',
+    '.tg-chat-item.has-banner .tg-av, .tg-chat-item.has-banner .tg-item-main { position: relative; z-index: 3; }',
+    '.tg-chat-item.has-banner .tg-av { border: 2px solid var(--bn-accent, #93c5fd); box-shadow: 0 0 14px rgba(56,189,248,0.45); }',
+    '.tg-chat-item.has-banner .tg-item-name { background: var(--bn-grad, linear-gradient(90deg,#fff,#93c5fd)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 2px 10px rgba(0,0,0,0.4); }',
+    '.tg-chat-item.has-banner .tg-item-prev { color: #e2e8f0; text-shadow: 0 1px 4px rgba(0,0,0,0.85); }',
+    '.tg-chat-item.has-banner .tg-item-time { color: #fff; background: rgba(0,0,0,0.45); padding: 1px 6px; border-radius: 999px; }',
+    '.tg-star-tag { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; margin-left: 5px; color: var(--bn-accent, #93c5fd); text-shadow: 0 0 8px var(--bn-accent, #38bdf8); -webkit-text-fill-color: initial; }',
+
+    /* ===================== TELEGRAM DIRECT MESSENGER (100dvh MOBILE SAFE!) ===================== */
+    '#tg-shell { display: none; position: fixed; inset: 0; height: 100%; height: 100dvh; z-index: 78; background: #0e1621; color: #f5f5f5; font-family: "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif; overflow: hidden; }',
     '#tg-shell.active { display: flex; }',
 
-    /* Left Sidebar */
-    '.tg-sidebar { width: 340px; min-width: 300px; max-width: 380px; height: 100vh; background: #17212b; border-right: 1px solid #0e1621; display: flex; flex-direction: column; flex-shrink: 0; }',
-    '.tg-side-head { padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #101921; }',
-    '.tg-icon-btn { padding: 7px 11px; border-radius: 10px; border: none; background: #242f3d; color: #dbeafe; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background 0.14s; }',
+    '.tg-sidebar { width: 350px; min-width: 300px; max-width: 390px; height: 100%; background: #17212b; border-right: 1px solid #0e1621; display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; }',
+    '.tg-side-head { padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid #101921; flex-shrink: 0; }',
+    '.tg-icon-btn { padding: 7px 11px; border-radius: 10px; border: none; background: #242f3d; color: #dbeafe; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background 0.14s; white-space: nowrap; }',
     '.tg-icon-btn:hover { background: #2f3e50; color: #fff; }',
-    '.tg-my-handle { padding: 8px 14px; background: #131c26; border-bottom: 1px solid #0e1621; display: flex; align-items: center; justify-content: space-between; gap: 8px; }',
-    '.tg-search-wrap { padding: 10px 12px; border-bottom: 1px solid #101921; }',
+    '.tg-icon-btn.shop { background: linear-gradient(90deg, rgba(14,165,233,0.32), rgba(37,99,235,0.42)); border: 1px solid rgba(96,165,250,0.55); color: #e0f2fe; }',
+    '.tg-my-handle { padding: 8px 14px; background: #131c26; border-bottom: 1px solid #0e1621; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }',
+    '.tg-search-wrap { padding: 10px 12px; border-bottom: 1px solid #101921; flex-shrink: 0; }',
     '.tg-search-input { width: 100%; background: #242f3d; border: 1px solid transparent; border-radius: 999px; padding: 9px 14px; color: #fff; font-size: 13px; outline: none; transition: border-color 0.15s; }',
     '.tg-search-input:focus { border-color: #2aabee; background: #1e2a38; }',
     '.tg-search-input::placeholder { color: #7f91a4; }',
 
-    '.tg-list { flex: 1; overflow-y: auto; }',
-    '.tg-sec-hdr { padding: 8px 14px 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #6c7883; }',
-    '.tg-chat-item { display: flex; align-items: center; gap: 11px; padding: 10px 14px; cursor: pointer; transition: background 0.12s; border-bottom: 1px solid rgba(14,22,33,0.45); }',
+    '.tg-list { flex: 1; overflow-y: auto; padding-bottom: 14px; }',
+    '.tg-sec-hdr { padding: 9px 14px 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #6c7883; }',
+    '.tg-chat-item { display: flex; align-items: center; gap: 11px; padding: 11px 14px; cursor: pointer; transition: background 0.12s, transform 0.12s; border-bottom: 1px solid rgba(14,22,33,0.45); }',
     '.tg-chat-item:hover { background: #202b36; }',
-    '.tg-chat-item.selected { background: #2b5278; }',
+    '.tg-chat-item.selected:not(.has-banner) { background: #2b5278; }',
     '.tg-av { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #2aabee, #229ed9); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; color: #fff; flex-shrink: 0; }',
     '.tg-av img { width: 100%; height: 100%; object-fit: cover; display: block; }',
     '.tg-item-main { flex: 1; min-width: 0; }',
@@ -287,23 +372,36 @@
     '.tg-chat-item.selected .tg-item-prev { color: #e2e8f0; }',
     '.tg-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #2aabee; color: #fff; font-size: 11px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }',
 
-    /* Right Active Chat Pane */
-    '.tg-main { flex: 1; height: 100vh; display: flex; flex-direction: column; min-width: 0; background-color: #0e1621; background-image: radial-gradient(rgba(42,171,238,0.06) 1px, transparent 1px), radial-gradient(rgba(236,72,153,0.04) 1px, transparent 1px); background-size: 26px 26px; background-position: 0 0, 13px 13px; position: relative; }',
+    /* Right Active Chat Pane — 100% height so sticky top Partner Header ALWAYS stays visible! */
+    '.tg-main { flex: 1; height: 100%; display: flex; flex-direction: column; min-width: 0; background-color: #0e1621; background-image: radial-gradient(rgba(42,171,238,0.06) 1px, transparent 1px), radial-gradient(rgba(236,72,153,0.04) 1px, transparent 1px); background-size: 26px 26px; background-position: 0 0, 13px 13px; position: relative; overflow: hidden; }',
     '.tg-main.dragover::after { content: "Drop Photo or Video to Send"; position: absolute; inset: 14px; z-index: 40; border: 3px dashed #2aabee; border-radius: 18px; background: rgba(14,22,33,0.88); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; color: #7dd3fc; }',
     '.tg-empty-pane { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }',
     '.tg-empty-pill { padding: 12px 22px; border-radius: 999px; background: rgba(23,33,43,0.85); border: 1px solid #242f3d; color: #9eb3c7; font-size: 13px; font-weight: 700; }',
 
-    '.tg-chat-head { padding: 10px 16px; background: #17212b; border-bottom: 1px solid #0e1621; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }',
-    '.tg-partner-btn { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }',
-    '.tg-mobile-back { display: none; padding: 7px 11px; border: none; border-radius: 9px; background: #242f3d; color: #fff; font-size: 14px; font-weight: 900; cursor: pointer; }',
+    /* Top Telegram Partner Profile Header Bar */
+    '.tg-chat-head { position: relative; z-index: 25; overflow: hidden; min-height: 62px; padding: 9px 14px; background: #17212b; border-bottom: 1px solid #0e1621; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }',
+    '.tg-chat-head.has-banner { background: linear-gradient(95deg, var(--bn-c1, #0b1a36) 0%, var(--bn-c2, #1d4ed8) 100%); border-bottom: 1px solid var(--bn-accent, #38bdf8); }',
+    '.tg-chat-head .tg-head-left, .tg-chat-head .tg-head-right { position: relative; z-index: 4; display: flex; align-items: center; gap: 8px; }',
+    '.tg-chat-head .tg-head-left { flex: 1; min-width: 0; }',
+    '.tg-partner-btn { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; flex: 1; padding: 4px 8px 4px 4px; border-radius: 12px; transition: background 0.14s; }',
+    '.tg-partner-btn:hover { background: rgba(255,255,255,0.08); }',
+    '.tg-mobile-back { display: none; padding: 7px 11px; border: none; border-radius: 9px; background: rgba(36,47,61,0.85); color: #fff; font-size: 15px; font-weight: 900; cursor: pointer; flex-shrink: 0; }',
 
-    '.tg-warn-bar { display: none; padding: 9px 14px; background: rgba(245,158,11,0.14); border-bottom: 1px solid rgba(245,158,11,0.35); color: #fbbf24; font-size: 12px; text-align: center; }',
+    /* "I Cummed" (+10 Diamonds) Button */
+    '.tg-cum-btn { padding: 8px 13px; border: 1px solid rgba(251,191,36,0.65); border-radius: 999px; background: linear-gradient(90deg, #db2777, #9333ea); color: #fff; font-size: 12px; font-weight: 900; cursor: pointer; white-space: nowrap; box-shadow: 0 0 16px rgba(219,39,119,0.5); transition: transform 0.12s, opacity 0.12s; }',
+    '.tg-cum-btn:hover { transform: scale(1.04); opacity: 0.94; }',
+    '.tg-cum-btn:disabled { opacity: 0.5; cursor: not-allowed; }',
+
+    '.tg-warn-bar { display: none; padding: 9px 14px; background: rgba(245,158,11,0.14); border-bottom: 1px solid rgba(245,158,11,0.35); color: #fbbf24; font-size: 12px; text-align: center; flex-shrink: 0; }',
 
     /* Messages Stream */
-    '.tg-messages { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }',
+    '.tg-messages { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }',
     '.tg-date-sep { align-self: center; margin: 8px 0 4px; padding: 4px 12px; border-radius: 999px; background: rgba(23,33,43,0.85); color: #9eb3c7; font-size: 11px; font-weight: 700; }',
 
-    /* Message Row + Hover/Tap Actions (Reply & React) */
+    /* Special Diamond Award Card in Chat */
+    '.tg-diamond-event { align-self: center; max-width: 88%; padding: 11px 18px; border-radius: 16px; background: linear-gradient(135deg, rgba(219,39,119,0.22), rgba(56,189,248,0.22)); border: 1px solid rgba(96,165,250,0.55); text-align: center; box-shadow: 0 6px 24px rgba(56,189,248,0.2); }',
+
+    /* Message Row + Actions (Reply & React) */
     '@keyframes tgFlashHighlight { 0% { background: rgba(42,171,238,0.38); } 100% { background: transparent; } }',
     '.tg-msg-row { display: flex; align-items: flex-end; gap: 6px; width: 100%; padding: 2px 4px; border-radius: 14px; position: relative; }',
     '.tg-msg-row.out { justify-content: flex-end; }',
@@ -316,7 +414,7 @@
 
     '.tg-msg-actions { display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.14s ease; flex-shrink: 0; margin-bottom: 4px; }',
     '.tg-msg-row:hover .tg-msg-actions, .tg-msg-row.picker-open .tg-msg-actions { opacity: 1; }',
-    '.tg-act-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.1); background: rgba(23,33,43,0.92); color: #cbd5e1; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.12s, background 0.12s, color 0.12s; }',
+    '.tg-act-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.12); background: rgba(23,33,43,0.92); color: #cbd5e1; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.12s, background 0.12s, color 0.12s; }',
     '.tg-act-btn:hover { background: #2b5278; color: #fff; transform: scale(1.1); }',
 
     '.tg-bubble { padding: 8px 12px 6px; border-radius: 15px; font-size: 14px; line-height: 1.48; word-break: break-word; white-space: pre-wrap; box-shadow: 0 2px 8px rgba(0,0,0,0.28); max-width: 100%; }',
@@ -328,34 +426,35 @@
     '.tg-caption { padding: 6px 6px 2px; font-size: 14px; line-height: 1.45; }',
     '.tg-msg-foot { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10px; color: rgba(255,255,255,0.62); margin-top: 3px; padding: 0 4px; }',
 
-    /* Quoted Reply inside Message Bubble */
-    '.tg-reply-quote { margin-bottom: 6px; padding: 5px 9px; border-left: 3px solid #5eb5f7; border-radius: 6px; background: rgba(0,0,0,0.24); cursor: pointer; text-align: left; max-width: 100%; transition: background 0.14s; }',
+    /* Quoted Reply inside Bubble */
+    '.tg-reply-quote { margin-bottom: 6px; padding: 5px 9px; border-left: 3px solid #5eb5f7; border-radius: 6px; background: rgba(0,0,0,0.24); cursor: pointer; text-align: left; max-width: 100%; }',
     '.tg-reply-quote:hover { background: rgba(0,0,0,0.38); }',
     '.tg-rq-name { font-size: 11px; font-weight: 800; color: #67c5ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
     '.tg-rq-text { font-size: 12px; color: rgba(255,255,255,0.78); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }',
 
-    /* Telegram Emoji Reaction Pills under Message */
+    /* Reaction Chips under Bubble */
     '.tg-react-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }',
     '.tg-react-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); background: #17212b; color: #e2e8f0; font-size: 13px; font-weight: 700; cursor: pointer; transition: transform 0.12s, background 0.12s, border-color 0.12s; }',
     '.tg-react-chip:hover { transform: scale(1.08); border-color: #38bdf8; }',
     '.tg-react-chip.mine { background: rgba(42,171,238,0.28); border-color: #38bdf8; color: #fff; }',
     '.tg-react-chip span { font-size: 11px; }',
 
-    /* Floating Telegram Reaction Picker Popover */
-    '@keyframes tgPopIn { from { opacity: 0; transform: scale(0.86) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }',
-    '.tg-react-picker { position: absolute; bottom: calc(100% + 6px); z-index: 35; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 999px; background: #1f2c3a; border: 1px solid rgba(94,181,247,0.45); box-shadow: 0 12px 32px rgba(0,0,0,0.65); animation: tgPopIn 0.16s ease-out forwards; }',
-    '.tg-msg-row.out .tg-react-picker { right: 0; }',
-    '.tg-msg-row.in .tg-react-picker { left: 0; }',
-    '.tg-emoji-opt { width: 32px; height: 32px; border-radius: 50%; border: none; background: transparent; font-size: 19px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.12s, background 0.12s; }',
-    '.tg-emoji-opt:hover { transform: scale(1.28); background: rgba(255,255,255,0.12); }',
-    '.tg-emoji-opt.picked { background: rgba(42,171,238,0.35); }',
+    /* Full 120-Emoji Scrollable Reaction Picker (Fixed Centered Popover — never clips off screen!) */
+    '@keyframes tgPopIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }',
+    '#tg-emoji-backdrop { display: none; position: fixed; inset: 0; z-index: 190; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; padding: 14px; }',
+    '#tg-emoji-backdrop.open { display: flex; }',
+    '.tg-emoji-sheet { width: 100%; max-width: 360px; max-height: 70dvh; background: #17212b; border: 1px solid rgba(94,181,247,0.45); border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.8); display: flex; flex-direction: column; overflow: hidden; animation: tgPopIn 0.15s ease-out; }',
+    '.tg-emoji-head { padding: 10px 14px; border-bottom: 1px solid #242f3d; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 800; color: #9eb3c7; }',
+    '.tg-emoji-grid { padding: 10px; overflow-y: auto; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }',
+    '.tg-emoji-opt { height: 40px; border-radius: 10px; border: none; background: transparent; font-size: 22px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.12s, background 0.12s; }',
+    '.tg-emoji-opt:hover { transform: scale(1.22); background: rgba(255,255,255,0.12); }',
+    '.tg-emoji-opt.picked { background: rgba(42,171,238,0.35); box-shadow: inset 0 0 0 1px #38bdf8; }',
 
-    /* Reply Preview Bar above Composer */
+    /* Reply Bar & Attach Tray & Composer */
     '.tg-reply-bar { display: none; padding: 8px 14px; background: #131c26; border-top: 1px solid #242f3d; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }',
     '.tg-reply-bar.show { display: flex; }',
     '.tg-reply-bar-inner { flex: 1; min-width: 0; border-left: 3px solid #2aabee; padding-left: 10px; }',
 
-    /* Attach Preview Tray */
     '.tg-preview-tray { display: none; padding: 10px 16px; background: #131c26; border-top: 1px solid #242f3d; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }',
     '.tg-preview-tray.show { display: flex; }',
     '.tg-prev-thumb { width: 54px; height: 54px; border-radius: 10px; overflow: hidden; background: #0b111a; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }',
@@ -363,28 +462,55 @@
     '.tg-up-track { height: 6px; background: #0e1621; border-radius: 999px; overflow: hidden; margin-top: 6px; display: none; }',
     '.tg-up-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #2aabee, #38bdf8); transition: width 0.12s; }',
 
-    /* Telegram Composer Bar */
     '.tg-composer { padding: 10px 14px; background: #17212b; border-top: 1px solid #0e1621; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }',
-    '.tg-attach-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background: #242f3d; color: #7dd3fc; font-size: 19px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.14s, transform 0.12s; }',
-    '.tg-attach-btn:hover { background: #2f3e50; transform: scale(1.06); }',
-    '.tg-input { flex: 1; background: #242f3d; border: 1px solid transparent; border-radius: 22px; padding: 11px 16px; color: #fff; font-size: 14px; outline: none; }',
+    '.tg-attach-btn { width: 42px; height: 42px; border-radius: 50%; border: none; background: #242f3d; color: #7dd3fc; font-size: 19px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }',
+    '.tg-attach-btn:hover { background: #2f3e50; }',
+    '.tg-input { flex: 1; background: #242f3d; border: 1px solid transparent; border-radius: 22px; padding: 11px 16px; color: #fff; font-size: 14px; outline: none; min-width: 0; }',
     '.tg-input:focus { border-color: #2aabee; }',
-    '.tg-send-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: linear-gradient(135deg, #2aabee, #229ed9); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 16px rgba(42,171,238,0.45); transition: transform 0.12s; }',
-    '.tg-send-btn:hover { transform: scale(1.06); }',
+    '.tg-send-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: linear-gradient(135deg, #2aabee, #229ed9); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 16px rgba(42,171,238,0.45); }',
     '.tg-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }',
 
-    /* Username Editor Modal & Media Lightbox */
-    '#tg-uname-modal, #tg-lightbox { display: none; position: fixed; inset: 0; z-index: 220; background: rgba(0,0,0,0.86); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 18px; }',
-    '#tg-uname-modal.open, #tg-lightbox.open { display: flex; }',
-    '.tg-modal-card { background: #17212b; border: 1px solid #2b3b4c; border-radius: 20px; max-width: 420px; width: 100%; padding: 24px 22px; color: #fff; box-shadow: 0 24px 60px rgba(0,0,0,0.75); }',
+    /* ===================== MODALS: USERNAME, USER PROFILE, ISRAEL EVENT SHOP, LIGHTBOX ===================== */
+    '#tg-uname-modal, #tg-lightbox, #tg-user-profile-modal, #tg-shop-modal { display: none; position: fixed; inset: 0; z-index: 215; background: rgba(0,0,0,0.84); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 14px; overflow-y: auto; }',
+    '#tg-lightbox { z-index: 240; }',
+    '#tg-uname-modal.open, #tg-lightbox.open, #tg-user-profile-modal.open, #tg-shop-modal.open { display: flex; }',
+    '.tg-modal-card { background: #17212b; border: 1px solid #2b3b4c; border-radius: 22px; max-width: 440px; width: 100%; padding: 22px; color: #fff; box-shadow: 0 24px 60px rgba(0,0,0,0.8); max-height: 92dvh; overflow-y: auto; }',
     '.tg-uname-input-wrap { display: flex; align-items: center; background: #0e1621; border: 1px solid #2b3b4c; border-radius: 12px; padding: 0 12px; margin-top: 8px; }',
     '.tg-uname-input-wrap:focus-within { border-color: #2aabee; }',
     '.tg-uname-input { flex: 1; background: transparent; border: none; color: #fff; font-size: 16px; font-weight: 700; padding: 12px 6px; outline: none; }',
     '.tg-primary-btn { width: 100%; padding: 12px; border: none; border-radius: 12px; background: linear-gradient(90deg, #2aabee, #229ed9); color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; margin-top: 14px; }',
     '.tg-primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }',
-    '.tg-lb-img { max-width: 94vw; max-height: 84vh; border-radius: 14px; object-fit: contain; box-shadow: 0 20px 60px rgba(0,0,0,0.85); }',
+    '.tg-lb-img { max-width: 94vw; max-height: 82dvh; border-radius: 14px; object-fit: contain; box-shadow: 0 20px 60px rgba(0,0,0,0.85); }',
 
-    /* Mobile Responsive Rules */
+    /* Telegram/Discord-Style User Profile Sheet */
+    '.tg-uprof-card { background: #141d26; border: 1px solid #2b3b4c; border-radius: 24px; max-width: 460px; width: 100%; overflow: hidden; box-shadow: 0 28px 75px rgba(0,0,0,0.88); max-height: 92dvh; display: flex; flex-direction: column; }',
+    '.tg-uprof-banner { position: relative; height: 158px; background: linear-gradient(135deg, #0b1a36, #1e3a8a, #312e81); overflow: hidden; flex-shrink: 0; }',
+    '.tg-uprof-banner img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }',
+    '.tg-uprof-banner-fade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(20,29,38,0.12) 55%, rgba(20,29,38,0.96) 100%); }',
+    '.tg-uprof-close { position: absolute; top: 12px; right: 12px; z-index: 6; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.62); color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; }',
+    '.tg-uprof-event-pill { position: absolute; top: 12px; left: 12px; z-index: 6; padding: 4px 10px; border-radius: 999px; background: rgba(9,16,32,0.78); border: 1px solid rgba(147,197,253,0.6); color: #e0f2fe; font-size: 10px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; }',
+    '.tg-uprof-body { padding: 0 22px 22px; overflow-y: auto; }',
+    '.tg-uprof-av-row { display: flex; align-items: flex-end; justify-content: space-between; margin-top: -44px; position: relative; z-index: 5; margin-bottom: 12px; }',
+    '.tg-uprof-av { width: 88px; height: 88px; border-radius: 50%; border: 4px solid #141d26; overflow: hidden; background: linear-gradient(135deg, #2aabee, #9333ea); display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,0.55); cursor: pointer; }',
+    '.tg-uprof-av img { width: 100%; height: 100%; object-fit: cover; display: block; }',
+    '.tg-uprof-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; }',
+    '.tg-ustat { background: #0e1621; border: 1px solid #242f3d; border-radius: 14px; padding: 10px 6px; text-align: center; }',
+    '.tg-ustat b { display: block; font-size: 19px; font-weight: 900; line-height: 1.15; }',
+    '.tg-ustat span { font-size: 9px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: #8b9bb0; }',
+
+    /* Israel Event Banner Shop Modal */
+    '.tg-shop-card { background: linear-gradient(180deg, #0b162c 0%, #0e1621 35%); border: 1px solid rgba(96,165,250,0.45); border-radius: 24px; max-width: 720px; width: 100%; max-height: 92dvh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 28px 80px rgba(0,0,0,0.88), 0 0 40px rgba(37,99,235,0.28); }',
+    '.tg-shop-head { padding: 18px 20px; background: linear-gradient(90deg, rgba(29,78,216,0.38), rgba(14,165,233,0.18), rgba(29,78,216,0.35)); border-bottom: 1px solid rgba(147,197,253,0.3); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }',
+    '.tg-shop-body { padding: 18px 20px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }',
+    '.tg-offer-card { background: #131e2d; border: 1px solid rgba(147,197,253,0.22); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }',
+    '.tg-offer-card.mythic { border-color: rgba(251,191,36,0.65); box-shadow: 0 0 24px rgba(251,191,36,0.15); }',
+    '.tg-offer-preview-row { position: relative; height: 74px; border-radius: 14px; overflow: hidden; border: 1px solid var(--bn-accent, #93c5fd); background: linear-gradient(95deg, var(--bn-c1, #0b1a36) 0%, var(--bn-c2, #1d4ed8) 100%); display: flex; align-items: center; padding: 0 14px; gap: 12px; }',
+    '.tg-offer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }',
+    '.tg-buy-btn { padding: 9px 18px; border: none; border-radius: 11px; background: linear-gradient(90deg, #0284c7, #2563eb); color: #fff; font-size: 13px; font-weight: 900; cursor: pointer; box-shadow: 0 4px 16px rgba(37,99,235,0.45); }',
+    '.tg-buy-btn.gold { background: linear-gradient(90deg, #d97706, #fbbf24); color: #09090b; }',
+    '.tg-buy-btn.equip { background: linear-gradient(90deg, #059669, #10b981); color: #fff; }',
+    '.tg-buy-btn:disabled { opacity: 0.45; cursor: not-allowed; }',
+
     '@media (max-width: 768px) {',
     '  .gp-home-top { padding: 10px 12px; }',
     '  .gp-clock-time { font-size: 40px; }',
@@ -397,8 +523,9 @@
     '  #tg-shell:not(.tg-mobile-chat) .tg-main { display: none; }',
     '  .tg-mobile-back { display: inline-flex; }',
     '  .tg-msg { max-width: 80%; }',
-    '  .tg-msg-actions { opacity: 0.78; }',
-    '  .tg-react-picker { max-width: 90vw; overflow-x: auto; }',
+    '  .tg-msg-actions { opacity: 0.8; }',
+    '  .tg-cum-btn { padding: 7px 10px; font-size: 11px; }',
+    '  .tg-uprof-stats { grid-template-columns: repeat(2, 1fr); }',
     '}'
   ].join('\n');
   document.head.appendChild(style);
@@ -431,6 +558,18 @@
   function myAvatar() {
     if (myUserRecord && myUserRecord.avatar_url) return myUserRecord.avatar_url;
     return (typeof safeGet === 'function') ? safeGet('gp_avatar_url') : '';
+  }
+
+  function myDiamonds() {
+    return (myUserRecord && typeof myUserRecord.diamonds === 'number') ? myUserRecord.diamonds : 0;
+  }
+
+  function myOwnedBanners() {
+    return (myUserRecord && Array.isArray(myUserRecord.owned_banners)) ? myUserRecord.owned_banners : [];
+  }
+
+  function myActiveBannerId() {
+    return (myUserRecord && myUserRecord.active_banner) ? myUserRecord.active_banner : '';
   }
 
   function initials(name) {
@@ -475,6 +614,11 @@
     return txt.length > 90 ? (txt.slice(0, 87) + '...') : txt;
   }
 
+  function bannerStyleAttr(b) {
+    if (!b) return '';
+    return '--bn-c1:' + b.c1 + ';--bn-c2:' + b.c2 + ';--bn-accent:' + b.accent + ';--bn-grad:' + b.nameGrad + ';';
+  }
+
   // ===== 5. STYLISH LIVE ENGLISH CLOCK, DAY & DATE =====
   var EN_DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 
@@ -501,9 +645,9 @@
     }
   }
 
-  // ===== 6. BUILD DOM: HOME HUB, TELEGRAM SHELL, USERNAME MODAL, LIGHTBOX =====
+  // ===== 6. BUILD DOM =====
   function mountUI() {
-    // A. Add "← Home" button to Battle Mode header
+    // A. Battle Mode Home button
     var bHeader = document.querySelector('#battle-shell .battle-header');
     if (bHeader && !document.getElementById('gp-battle-home-btn')) {
       var backBtn = document.createElement('button');
@@ -514,7 +658,7 @@
       bHeader.insertBefore(backBtn, bHeader.firstChild);
     }
 
-    // B. Upgrade Account Setup Screen (#screen-name) with @username input
+    // B. Setup screen @username field
     var nameCard = document.querySelector('#screen-name .name-card');
     var saveNameBtn = document.getElementById('save-name-btn');
     if (nameCard && saveNameBtn && !document.getElementById('gp-setup-username')) {
@@ -530,22 +674,23 @@
       nameCard.insertBefore(uBlock, saveNameBtn);
     }
 
-    // C. Main Home Hub (#gp-home-shell) — NO Intro Video replay button!
+    // C. Main Home Hub (#gp-home-shell)
     if (!document.getElementById('gp-home-shell')) {
       var home = document.createElement('div');
       home.id = 'gp-home-shell';
       home.innerHTML = ''
         + '<div class="gp-home-vignette"></div>'
         + '<header class="gp-home-top">'
-        + '  <div class="gp-home-user-pill" onclick="window.gpOpenUsernameModal()">'
+        + '  <div id="gp-home-user-pill" class="gp-home-user-pill" onclick="window.gpOpenUserProfile(null)">'
         + '    <div id="gp-home-av" class="gp-home-av">GP</div>'
-        + '    <div style="text-align:left;line-height:1.25;">'
+        + '    <div style="text-align:left;line-height:1.25;position:relative;z-index:2;">'
         + '      <div id="gp-home-name" style="font-size:13px;font-weight:800;color:#fff;">Member</div>'
         + '      <div id="gp-home-uname" style="font-size:11px;font-weight:700;color:#38bdf8;">Set @username</div>'
         + '    </div>'
         + '  </div>'
         + '  <div class="gp-home-top-actions">'
-        + '    <button class="gp-glass-btn" onclick="window.gpOpenMyProfile()">\uD83D\uDC64 Profile</button>'
+        + '    <button class="gp-glass-btn diamond" onclick="window.gpOpenBannerShop()">\uD83D\uDC8E <span id="gp-home-diamonds">0</span> &bull; Israel Event</button>'
+        + '    <button class="gp-glass-btn" onclick="window.gpOpenUserProfile(null)">\uD83D\uDC64 Profile</button>'
         + '    <button id="gp-clean-bg-btn" class="gp-glass-btn" title="Toggle Clean Wallpaper" onclick="window.gpToggleCleanBg()">\uD83D\uDC41\uFE0F</button>'
         + '    <button class="gp-glass-btn red" onclick="window.gpLogout()">Logout</button>'
         + '  </div>'
@@ -600,13 +745,13 @@
         + '  <div class="tg-side-head">'
         + '    <div style="display:flex;align-items:center;gap:8px;">'
         + '      <button class="tg-icon-btn" onclick="window.gpCloseTelegram()">\u2190 Home</button>'
-        + '      <span style="font-size:16px;font-weight:900;color:#fff;letter-spacing:0.3px;">Messages</span>'
+        + '      <span style="font-size:16px;font-weight:900;color:#fff;">Messages</span>'
         + '    </div>'
-        + '    <button class="tg-icon-btn" onclick="window.gpOpenUsernameModal()">@ Edit ID</button>'
+        + '    <button class="tg-icon-btn shop" onclick="window.gpOpenBannerShop()">\uD83D\uDC8E <span id="tg-side-diamonds">0</span> Shop</button>'
         + '  </div>'
         + '  <div class="tg-my-handle">'
-        + '    <div style="font-size:12px;color:#8b9bb0;">Your username: <strong id="tg-my-uname-lbl" style="color:#38bdf8;">not set</strong></div>'
-        + '    <button class="tg-icon-btn" style="padding:4px 9px;font-size:11px;" onclick="window.gpOpenUsernameModal()">Change</button>'
+        + '    <div style="font-size:12px;color:#8b9bb0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Your ID: <strong id="tg-my-uname-lbl" style="color:#38bdf8;">not set</strong></div>'
+        + '    <button class="tg-icon-btn" style="padding:4px 9px;font-size:11px;" onclick="window.gpOpenUsernameModal()">Change @</button>'
         + '  </div>'
         + '  <div class="tg-search-wrap">'
         + '    <input id="tg-search" class="tg-search-input" type="text" placeholder="\uD83D\uDD0D Search @username or name..." oninput="window.gpTgSearch(this.value)" />'
@@ -618,22 +763,24 @@
         + '    <div style="font-size:48px;margin-bottom:14px;">\u2708\uFE0F</div>'
         + '    <div class="tg-empty-pill">Select a chat or search any @username to start messaging</div>'
         + '  </div>'
-        + '  <div id="tg-active-pane" style="display:none;flex:1;flex-direction:column;height:100vh;min-height:0;">'
-        + '    <div class="tg-chat-head">'
-        + '      <div style="display:flex;align-items:center;gap:10px;min-width:0;">'
+        + '  <div id="tg-active-pane" style="display:none;flex:1;flex-direction:column;height:100%;min-height:0;">'
+        + '    <div id="tg-chat-head" class="tg-chat-head">'
+        + '      <div class="tg-head-left">'
         + '        <button class="tg-mobile-back" onclick="window.gpTgMobileBack()">\u2190</button>'
         + '        <div id="tg-partner-btn" class="tg-partner-btn" onclick="window.gpTgViewPartnerProfile()">'
-        + '          <div id="tg-p-av" class="tg-av" style="width:40px;height:40px;font-size:14px;">U</div>'
+        + '          <div id="tg-p-av" class="tg-av" style="width:42px;height:42px;font-size:14px;">U</div>'
         + '          <div style="min-width:0;">'
         + '            <div id="tg-p-name" style="font-size:15px;font-weight:800;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">User</div>'
-        + '            <div id="tg-p-handle" style="font-size:12px;color:#38bdf8;">@username</div>'
+        + '            <div id="tg-p-handle" style="font-size:11px;color:#7dd3fc;">@username &bull; Tap for profile</div>'
         + '          </div>'
         + '        </div>'
         + '      </div>'
-        + '      <button class="tg-icon-btn" onclick="window.gpTgViewPartnerProfile()">Profile</button>'
+        + '      <div class="tg-head-right">'
+        + '        <button id="tg-cum-btn" class="tg-cum-btn" title="Award +10 Diamonds to partner" onclick="window.gpTgICummed()">\uD83D\uDCA6 I Cummed</button>'
+        + '      </div>'
         + '    </div>'
         + '    <div id="tg-warn-bar" class="tg-warn-bar"></div>'
-        + '    <div id="tg-messages" class="tg-messages" onclick="window.gpTgBgClick(event)"></div>'
+        + '    <div id="tg-messages" class="tg-messages"></div>'
         + '    <div id="tg-reply-bar" class="tg-reply-bar">'
         + '      <div class="tg-reply-bar-inner">'
         + '        <div id="tg-rb-name" style="font-size:12px;font-weight:800;color:#5eb5f7;">Replying to...</div>'
@@ -673,7 +820,41 @@
       }
     }
 
-    // E. Username Modal (#tg-uname-modal)
+    // E. Full 120-Emoji Reaction Picker Overlay (#tg-emoji-backdrop)
+    if (!document.getElementById('tg-emoji-backdrop')) {
+      var ep = document.createElement('div');
+      ep.id = 'tg-emoji-backdrop';
+      ep.onclick = function (e) { if (e.target === ep) closeReactionPicker(); };
+      ep.innerHTML = ''
+        + '<div class="tg-emoji-sheet">'
+        + '  <div class="tg-emoji-head">'
+        + '    <span>React to message (' + ALL_EMOJIS.length + ' emojis)</span>'
+        + '    <button class="tg-icon-btn" style="padding:4px 9px;" onclick="window.gpTgCloseEmojiSheet()">\u2715</button>'
+        + '  </div>'
+        + '  <div id="tg-emoji-grid" class="tg-emoji-grid"></div>'
+        + '</div>';
+      document.body.appendChild(ep);
+    }
+
+    // F. Telegram/Discord-Style User Profile Modal (#tg-user-profile-modal)
+    if (!document.getElementById('tg-user-profile-modal')) {
+      var up = document.createElement('div');
+      up.id = 'tg-user-profile-modal';
+      up.onclick = function (e) { if (e.target === up) window.gpCloseUserProfile(); };
+      up.innerHTML = '<div id="tg-uprof-inner" class="tg-uprof-card"></div>';
+      document.body.appendChild(up);
+    }
+
+    // G. Israel Event Banner Shop Modal (#tg-shop-modal)
+    if (!document.getElementById('tg-shop-modal')) {
+      var sh = document.createElement('div');
+      sh.id = 'tg-shop-modal';
+      sh.onclick = function (e) { if (e.target === sh) window.gpCloseBannerShop(); };
+      sh.innerHTML = '<div id="tg-shop-inner" class="tg-shop-card"></div>';
+      document.body.appendChild(sh);
+    }
+
+    // H. Username Modal (#tg-uname-modal)
     if (!document.getElementById('tg-uname-modal')) {
       var uMod = document.createElement('div');
       uMod.id = 'tg-uname-modal';
@@ -685,7 +866,7 @@
         + '    <button class="tg-icon-btn" onclick="window.gpCloseUsernameModal()">\u2715</button>'
         + '  </div>'
         + '  <p style="font-size:13px;color:#8b9bb0;line-height:1.5;margin-bottom:12px;">'
-        + '    Friends can find and message you privately using this @username. You can change it as many times as you want.'
+        + '    Friends can find and message you privately using this @username. You can change it anytime.'
         + '  </p>'
         + '  <label style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#8b9bb0;">Username</label>'
         + '  <div class="tg-uname-input-wrap">'
@@ -698,7 +879,7 @@
       document.body.appendChild(uMod);
     }
 
-    // F. Fullscreen Photo Lightbox (#tg-lightbox)
+    // I. Fullscreen Photo Lightbox (#tg-lightbox)
     if (!document.getElementById('tg-lightbox')) {
       var lb = document.createElement('div');
       lb.id = 'tg-lightbox';
@@ -715,44 +896,55 @@
     }
   }
 
-  // ===== 7. DIRECTORY & USERNAME DATABASE OPERATIONS =====
+  // ===== 7. DIRECTORY, USERNAME, DIAMONDS & BANNER DATABASE OPS =====
   function fetchUsersDirectory() {
     if (!currentToken) return Promise.resolve([]);
-    return window.fetch(SUPABASE_URL + '/rest/v1/members?select=email,display_name,username,avatar_url,wins,losses&order=display_name.asc', {
+    return window.fetch(SUPABASE_URL + '/rest/v1/members?select=email,display_name,username,avatar_url,wins,losses,diamonds,owned_banners,active_banner&order=display_name.asc', {
       headers: {
         'apikey': SUPABASE_KEY,
         'Authorization': 'Bearer ' + currentToken
       }
-    }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (rows) {
-        if (!Array.isArray(rows)) return [];
-        allUsers = rows;
-        usersByEmail = {};
-        var me = myEmail();
-        for (var i = 0; i < rows.length; i++) {
-          var u = rows[i];
-          var em = (u.email || '').toLowerCase();
-          if (em) usersByEmail[em] = u;
-          if (em === me) {
-            myUserRecord = u;
-            if (u.display_name) safeSet(NAME_KEY, u.display_name);
-            if (u.username) safeSet(USERNAME_KEY, u.username);
-            if (u.avatar_url) safeSet('gp_avatar_url', u.avatar_url);
-          }
+    }).then(function (r) {
+      if (!r.ok) {
+        // Fallback if new banner/diamond columns aren't created yet
+        return window.fetch(SUPABASE_URL + '/rest/v1/members?select=email,display_name,username,avatar_url,wins,losses&order=display_name.asc', {
+          headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + currentToken }
+        }).then(function (r2) { return r2.ok ? r2.json() : null; });
+      }
+      return r.json();
+    }).then(function (rows) {
+      if (!Array.isArray(rows)) return [];
+      allUsers = rows;
+      usersByEmail = {};
+      var me = myEmail();
+      for (var i = 0; i < rows.length; i++) {
+        var u = rows[i];
+        var em = (u.email || '').toLowerCase();
+        if (em) usersByEmail[em] = u;
+        if (em === me) {
+          myUserRecord = u;
+          if (u.display_name) safeSet(NAME_KEY, u.display_name);
+          if (u.username) safeSet(USERNAME_KEY, u.username);
+          if (u.avatar_url) safeSet('gp_avatar_url', u.avatar_url);
         }
-        refreshHomeUserUI();
-        if (tgActive) renderTgSidebar();
-        return rows;
-      }).catch(function () { return []; });
+      }
+      refreshHomeUserUI();
+      if (tgActive) {
+        renderTgSidebar();
+        if (activePartnerEmail) updatePartnerChatHeader();
+      }
+      var up = document.getElementById('tg-user-profile-modal');
+      if (up && up.classList.contains('open')) renderUserProfileModal();
+      var sh = document.getElementById('tg-shop-modal');
+      if (sh && sh.classList.contains('open')) renderBannerShopModal();
+      return rows;
+    }).catch(function () { return []; });
   }
 
   function checkUsernameAvailable(cleanU) {
     if (!currentToken) return Promise.resolve(true);
     return window.fetch(SUPABASE_URL + '/rest/v1/members?username=ilike.' + encodeURIComponent(cleanU) + '&select=email,username', {
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': 'Bearer ' + currentToken
-      }
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + currentToken }
     }).then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) {
         if (!Array.isArray(rows) || rows.length === 0) return true;
@@ -775,18 +967,12 @@
         'Content-Type': 'application/json',
         'Prefer': 'resolution=merge-duplicates,return=representation'
       },
-      body: JSON.stringify({
-        email: me,
-        display_name: myName(),
-        username: cleanU
-      })
+      body: JSON.stringify({ email: me, display_name: myName(), username: cleanU })
     }).then(function (r) {
       if (!r.ok) {
         return r.text().then(function (t) {
-          if (t && t.indexOf('duplicate') !== -1) {
-            return { ok: false, msg: 'এই @username অন্য কেউ নিয়ে নিয়েছে! আরেকটা দাও।' };
-          }
-          return { ok: false, msg: 'সেভ হয়নি (' + r.status + ') — আগে Supabase-এ SQL কোডটা রান করো।' };
+          if (t && t.indexOf('duplicate') !== -1) return { ok: false, msg: 'এই @username অন্য কেউ নিয়ে নিয়েছে! আরেকটা দাও।' };
+          return { ok: false, msg: 'সেভ হয়নি (' + r.status + ') — আগে Supabase SQL রান করো।' };
         });
       }
       return r.json().then(function (rows) {
@@ -849,27 +1035,345 @@
     });
   };
 
-  // ===== 8. HOME HUB CONTROLS =====
+  // ===== 8. "I CUMMED" (+10 DIAMONDS) & ISRAEL EVENT BANNER SHOP =====
+  window.gpTgICummed = function () {
+    if (!activePartnerEmail || !currentToken) return;
+    var p = getPartnerInfo(activePartnerEmail);
+    if (!confirm('Confirm "I Cummed"?\n' + p.name + ' will receive +10 \uD83D\uDC8E Diamonds!')) return;
+
+    var btn = document.getElementById('tg-cum-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending +10 \uD83D\uDC8E...'; }
+
+    window.fetch(SUPABASE_URL + '/rest/v1/rpc/award_cum_diamonds', {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + currentToken,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ target_email: activePartnerEmail })
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.text().then(function (t) {
+          throw new Error('Diamond SQL not ready (' + res.status + '): আগে Supabase-এ নতুন Israel Event & Diamond SQL কোডটা রান করো। ' + t);
+        });
+      }
+      // Post celebratory Diamond Award card in the chat
+      return window.fetch(SUPABASE_URL + '/rest/v1/direct_messages', {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + currentToken,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          sender_email: myEmail(),
+          receiver_email: activePartnerEmail,
+          content: myName() + ' pressed "I Cummed"! Awarded +10 \uD83D\uDC8E Diamonds to ' + p.name + '!',
+          msg_type: 'diamond_award',
+          media_url: null
+        })
+      });
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = '\uD83D\uDCA6 I Cummed'; }
+      fetchUsersDirectory();
+      fetchAllMyDMs().then(function () { renderActiveChat(true); });
+    }).catch(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = '\uD83D\uDCA6 I Cummed'; }
+      showTgWarn(err.message || 'Could not award diamonds.');
+    });
+  };
+
+  window.gpOpenBannerShop = function () {
+    var m = document.getElementById('tg-shop-modal');
+    if (m) {
+      if (!m.classList.contains('open')) pushNavState('shop');
+      m.classList.add('open');
+    }
+    renderBannerShopModal();
+    fetchUsersDirectory();
+  };
+
+  window.gpCloseBannerShop = function () {
+    var m = document.getElementById('tg-shop-modal');
+    if (m) m.classList.remove('open');
+  };
+
+  function renderBannerShopModal() {
+    var box = document.getElementById('tg-shop-inner');
+    if (!box) return;
+
+    var bal = myDiamonds();
+    var owned = myOwnedBanners();
+    var activeId = myActiveBannerId();
+    var uname = myUsername() ? ('@' + myUsername()) : myName();
+    var avHtml = myAvatar()
+      ? '<img src="' + esc(myAvatar()) + '" alt="" onerror="this.remove();" />'
+      : esc(initials(myName()));
+
+    var offersHtml = EVENT_BANNERS.map(function (b) {
+      var isOwned = owned.indexOf(b.id) !== -1;
+      var isEquipped = activeId === b.id;
+      var canAfford = bal >= b.price;
+
+      var actionBtn = '';
+      if (isEquipped) {
+        actionBtn = '<button class="tg-icon-btn" onclick="window.gpEquipBanner(\'\')">Equipped \u2713 (Unequip)</button>';
+      } else if (isOwned) {
+        actionBtn = '<button class="tg-buy-btn equip" onclick="window.gpEquipBanner(\'' + esc(b.id) + '\')">Equip Banner</button>';
+      } else {
+        actionBtn = '<button class="tg-buy-btn' + (b.price >= 100 ? ' gold' : '') + '"' + (canAfford ? '' : ' disabled') + ' onclick="window.gpBuyBanner(\'' + esc(b.id) + '\')">'
+          + (canAfford ? ('Unlock for ' + b.price + ' \uD83D\uDC8E') : ('Need ' + b.price + ' \uD83D\uDC8E')) + '</button>';
+      }
+
+      return ''
+        + '<div class="tg-offer-card' + (b.price >= 100 ? ' mythic' : '') + '">'
+        + '  <div class="tg-offer-preview-row" style="' + bannerStyleAttr(b) + '">'
+        + '    <img class="tg-np-art" src="' + esc(b.file) + '" style="object-position:' + esc(b.npPos) + ';" alt="' + esc(b.name) + '" onerror="this.style.opacity=0.15;" />'
+        + '    <div class="tg-np-sheen"></div>'
+        + '    <div class="tg-av" style="width:44px;height:44px;border:2px solid ' + b.accent + ';position:relative;z-index:3;">' + avHtml + '</div>'
+        + '    <div style="position:relative;z-index:3;min-width:0;">'
+        + '      <div style="font-size:15px;font-weight:900;background:' + b.nameGrad + ';-webkit-background-clip:text;-webkit-text-fill-color:transparent;">' + esc(myName()) + '<span class="tg-star-tag">\u2721</span></div>'
+        + '      <div style="font-size:11px;color:#e2e8f0;text-shadow:0 1px 4px rgba(0,0,0,0.85);">' + esc(uname) + ' &bull; Live Nameplate Preview</div>'
+        + '    </div>'
+        + '  </div>'
+        + '  <div class="tg-offer-foot">'
+        + '    <div>'
+        + '      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">'
+        + '        <strong style="font-size:15px;color:#fff;">' + esc(b.name) + '</strong>'
+        + '        <span style="font-size:10px;font-weight:900;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.18);color:' + b.accent + ';border:1px solid ' + b.accent + ';">' + esc(b.tier) + '</span>'
+        + '        <span style="font-size:12px;font-weight:900;color:#7dd3fc;">' + b.price + ' \uD83D\uDC8E</span>'
+        + '      </div>'
+        + '      <div style="font-size:12px;color:#8b9bb0;margin-top:2px;">' + esc(b.subtitle) + '</div>'
+        + '    </div>'
+        + '    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">'
+        + '      <button class="tg-icon-btn" onclick="window.gpTgOpenLightbox(\'' + esc(b.file) + '\')">\uD83D\uDD0D Full Poster</button>'
+        +        actionBtn
+        + '    </div>'
+        + '  </div>'
+        + '</div>';
+    }).join('');
+
+    box.innerHTML = ''
+      + '<div class="tg-shop-head">'
+      + '  <div>'
+      + '    <div style="font-size:11px;font-weight:900;letter-spacing:2px;color:#93c5fd;text-transform:uppercase;">\u2721 EXCLUSIVE LIMITED EVENT</div>'
+      + '    <div style="font-size:21px;font-weight:900;color:#fff;margin-top:2px;">ISRAEL EVENT BANNER SHOP</div>'
+      + '    <div style="font-size:12px;color:#cbd5e1;margin-top:2px;">Earn +10 \uD83D\uDC8E whenever your partner hits "I Cummed" in chat!</div>'
+      + '  </div>'
+      + '  <div style="display:flex;align-items:center;gap:8px;">'
+      + '    <div style="padding:7px 14px;border-radius:999px;background:#0e1621;border:1px solid #38bdf8;font-size:14px;font-weight:900;color:#7dd3fc;">\uD83D\uDC8E ' + bal + '</div>'
+      + '    <button class="tg-icon-btn" onclick="window.gpCloseBannerShop()">\u2715</button>'
+      + '  </div>'
+      + '</div>'
+      + '<div class="tg-shop-body">'
+      + '  <div id="tg-shop-msg" style="font-size:12px;text-align:center;min-height:16px;color:#34d399;"></div>'
+      +    offersHtml
+      + '</div>';
+  }
+
+  window.gpBuyBanner = function (bannerId) {
+    var b = getBannerById(bannerId);
+    if (!b || !currentToken) return;
+    if (!confirm('Buy ' + b.name + ' Israel Event Banner for ' + b.price + ' \uD83D\uDC8E Diamonds?')) return;
+
+    var msgEl = document.getElementById('tg-shop-msg');
+    if (msgEl) { msgEl.style.color = '#fbbf24'; msgEl.textContent = 'Unlocking banner...'; }
+
+    window.fetch(SUPABASE_URL + '/rest/v1/rpc/buy_event_banner', {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + currentToken,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ p_banner_id: b.id, p_cost: b.price })
+    }).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (t) { throw new Error(t || 'Purchase failed'); });
+      }
+      return r.json();
+    }).then(function (res) {
+      if (res && res.ok === false) {
+        if (msgEl) { msgEl.style.color = '#f87171'; msgEl.textContent = res.error || 'Not enough diamonds!'; }
+        return;
+      }
+      fetchUsersDirectory().then(function () {
+        renderBannerShopModal();
+        var m2 = document.getElementById('tg-shop-msg');
+        if (m2) { m2.style.color = '#34d399'; m2.textContent = '\u2713 ' + b.name + ' Banner unlocked & equipped!'; }
+      });
+    }).catch(function (err) {
+      if (msgEl) { msgEl.style.color = '#f87171'; msgEl.textContent = 'Error: আগে Supabase-এ Israel Event SQL রান করো। ' + err.message; }
+    });
+  };
+
+  window.gpEquipBanner = function (bannerId) {
+    if (!currentToken) return;
+    var val = bannerId || null;
+    window.fetch(SUPABASE_URL + '/rest/v1/members?email=ilike.' + encodeURIComponent(myEmail()), {
+      method: 'PATCH',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + currentToken,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ active_banner: val })
+    }).then(function (r) {
+      if (r.ok) {
+        if (myUserRecord) myUserRecord.active_banner = val;
+        fetchUsersDirectory();
+      }
+    }).catch(function () {});
+  };
+
+  // ===== 9. TELEGRAM / DISCORD USER PROFILE MODAL (ALWAYS WORKS FROM CHAT HEADER!) =====
+  window.gpOpenUserProfile = function (email) {
+    viewingProfileEmail = (email || myEmail() || '').toLowerCase();
+    var m = document.getElementById('tg-user-profile-modal');
+    if (m) {
+      if (!m.classList.contains('open')) pushNavState('user-profile');
+      m.classList.add('open');
+    }
+    renderUserProfileModal();
+    fetchUsersDirectory();
+  };
+
+  window.gpCloseUserProfile = function () {
+    var m = document.getElementById('tg-user-profile-modal');
+    if (m) m.classList.remove('open');
+  };
+
+  function renderUserProfileModal() {
+    var box = document.getElementById('tg-uprof-inner');
+    if (!box) return;
+
+    var em = viewingProfileEmail || myEmail();
+    var isMe = (em === myEmail());
+    var u = usersByEmail[em] || (isMe ? (myUserRecord || {}) : {});
+
+    var name = u.display_name || (isMe ? myName() : (em.split('@')[0] || 'Member'));
+    var uname = u.username || (isMe ? myUsername() : '');
+    var av = u.avatar_url || (isMe ? myAvatar() : '');
+    var wins = u.wins || 0;
+    var losses = u.losses || 0;
+    var diamonds = u.diamonds || 0;
+    var total = wins + losses;
+    var wr = total > 0 ? Math.round((wins / total) * 100) + '%' : '0%';
+    var owned = Array.isArray(u.owned_banners) ? u.owned_banners : [];
+    var activeBanner = getBannerById(u.active_banner);
+
+    var bannerHtml = activeBanner
+      ? '<div class="tg-uprof-banner" style="background:' + activeBanner.c1 + ';">'
+        + '  <img src="' + esc(activeBanner.file) + '" style="object-position:' + esc(activeBanner.profPos) + ';" alt="' + esc(activeBanner.name) + '" onclick="window.gpTgOpenLightbox(\'' + esc(activeBanner.file) + '\')" />'
+        + '  <div class="tg-uprof-banner-fade"></div>'
+        + '  <div class="tg-uprof-event-pill">\u2721 ' + esc(activeBanner.name) + ' &bull; Israel Event</div>'
+        + '  <button class="tg-uprof-close" onclick="window.gpCloseUserProfile()">\u2715</button>'
+        + '</div>'
+      : '<div class="tg-uprof-banner">'
+        + '  <div class="tg-uprof-banner-fade"></div>'
+        + '  <button class="tg-uprof-close" onclick="window.gpCloseUserProfile()">\u2715</button>'
+        + '</div>';
+
+    var avInner = av
+      ? '<img src="' + esc(av) + '" alt="' + esc(name) + '" onclick="window.gpTgOpenLightbox(\'' + esc(av) + '\')" onerror="this.remove();" />'
+      : esc(initials(name));
+
+    var ownedSection = '';
+    if (owned.length > 0) {
+      var chips = owned.map(function (bid) {
+        var b = getBannerById(bid);
+        if (!b) return '';
+        var eq = u.active_banner === b.id;
+        return '<button class="tg-icon-btn" style="border:1px solid ' + (eq ? '#34d399' : b.accent) + ';background:' + b.c1 + ';" onclick="'
+          + (isMe ? ('window.gpEquipBanner(\'' + (eq ? '' : esc(b.id)) + '\')') : ('window.gpTgOpenLightbox(\'' + esc(b.file) + '\')'))
+          + '">\u2721 ' + esc(b.name) + (eq ? ' \u2713' : '') + '</button>';
+      }).join('');
+      ownedSection = ''
+        + '<div style="margin-bottom:14px;">'
+        + '  <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#8b9bb0;margin-bottom:8px;">Israel Event Banners (' + owned.length + '/5)' + (isMe ? ' &bull; Tap to Equip' : '') + '</div>'
+        + '  <div style="display:flex;flex-wrap:wrap;gap:6px;">' + chips + '</div>'
+        + '</div>';
+    }
+
+    var actionRow = isMe
+      ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
+        + '  <button class="tg-icon-btn" style="justify-content:center;padding:10px;" onclick="window.gpEditAvatarName()">\u270F\uFE0F Edit Name / Pic</button>'
+        + '  <button class="tg-icon-btn" style="justify-content:center;padding:10px;" onclick="window.gpOpenUsernameModal()">@ Change Username</button>'
+        + '  <button class="tg-icon-btn shop" style="grid-column:1/-1;justify-content:center;padding:11px;" onclick="window.gpOpenBannerShop()">\uD83D\uDC8E Open Israel Event Banner Shop</button>'
+        + '</div>'
+      : '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
+        + '  <button class="tg-primary-btn" style="margin:0;" onclick="window.gpCloseUserProfile(); window.gpOpenTelegram(); window.gpTgSelectChat(\'' + esc(em) + '\');">\u2708\uFE0F Message</button>'
+        + '  <button class="tg-cum-btn" style="border-radius:12px;" onclick="window.gpCloseUserProfile(); window.gpTgICummedFor(\'' + esc(em) + '\');">\uD83D\uDCA6 I Cummed (+10\uD83D\uDC8E)</button>'
+        + '</div>';
+
+    var nameStyle = activeBanner
+      ? ('background:' + activeBanner.nameGrad + ';-webkit-background-clip:text;-webkit-text-fill-color:transparent;')
+      : 'color:#fff;';
+
+    box.innerHTML = ''
+      + bannerHtml
+      + '<div class="tg-uprof-body">'
+      + '  <div class="tg-uprof-av-row">'
+      + '    <div class="tg-uprof-av" style="' + (activeBanner ? ('border-color:' + activeBanner.accent + ';') : '') + '">' + avInner + '</div>'
+      + '    <div style="padding:5px 12px;border-radius:999px;background:#0e1621;border:1px solid #38bdf8;font-size:13px;font-weight:900;color:#7dd3fc;">\uD83D\uDC8E ' + diamonds + '</div>'
+      + '  </div>'
+      + '  <div style="font-size:22px;font-weight:900;' + nameStyle + '">' + esc(name) + (activeBanner ? '<span class="tg-star-tag">\u2721</span>' : '') + '</div>'
+      + '  <div style="font-size:13px;font-weight:700;color:#38bdf8;margin-top:2px;">' + (uname ? ('@' + esc(uname)) : 'No @username yet') + '</div>'
+      + '  <div class="tg-uprof-stats">'
+      + '    <div class="tg-ustat"><b style="color:#7dd3fc;">' + diamonds + '</b><span>Diamonds</span></div>'
+      + '    <div class="tg-ustat"><b style="color:#34d399;">' + wins + '</b><span>Wins</span></div>'
+      + '    <div class="tg-ustat"><b style="color:#f87171;">' + losses + '</b><span>Losses</span></div>'
+      + '    <div class="tg-ustat"><b style="color:#f472b6;">' + wr + '</b><span>Win Rate</span></div>'
+      + '  </div>'
+      +    ownedSection
+      +    actionRow
+      + '</div>';
+  }
+
+  window.gpEditAvatarName = function () {
+    window.gpCloseUserProfile();
+    if (typeof window.gpOpenProfile === 'function') {
+      window.gpOpenProfile(myEmail());
+    }
+  };
+
+  window.gpTgICummedFor = function (email) {
+    activePartnerEmail = (email || '').toLowerCase();
+    window.gpTgICummed();
+  };
+
+  // ===== 10. HOME HUB CONTROLS =====
   function refreshHomeUserUI() {
     var name = myName();
     var uname = myUsername();
     var av = myAvatar();
+    var bal = myDiamonds();
+    var activeBanner = getBannerById(myActiveBannerId());
 
     var avEl = document.getElementById('gp-home-av');
     var nEl = document.getElementById('gp-home-name');
     var uEl = document.getElementById('gp-home-uname');
     var pWrap = document.getElementById('gp-uname-prompt-wrap');
     var tgLbl = document.getElementById('tg-my-uname-lbl');
+    var dHome = document.getElementById('gp-home-diamonds');
+    var dSide = document.getElementById('tg-side-diamonds');
+    var pill = document.getElementById('gp-home-user-pill');
 
     if (avEl) {
       avEl.innerHTML = av
         ? '<img src="' + esc(av) + '" alt="' + esc(name) + '" onerror="this.remove();" />'
         : esc(initials(name));
     }
-    if (nEl) nEl.textContent = name;
+    if (nEl) nEl.textContent = name + (activeBanner ? ' \u2721' : '');
     if (uEl) uEl.textContent = uname ? ('@' + uname) : 'Set @username';
     if (pWrap) pWrap.style.display = uname ? 'none' : 'block';
-    if (tgLbl) tgLbl.textContent = uname ? ('@' + uname) : 'Not set (tap Change)';
+    if (tgLbl) tgLbl.textContent = uname ? ('@' + uname) : 'Not set (tap Change @)';
+    if (dHome) dHome.textContent = String(bal);
+    if (dSide) dSide.textContent = String(bal);
+    if (pill) {
+      pill.style.borderColor = activeBanner ? activeBanner.accent : 'rgba(255,255,255,0.22)';
+    }
   }
 
   function showHomeHub() {
@@ -913,10 +1417,6 @@
     if (b) b.textContent = cleanWallpaperMode ? '\uD83D\uDD19 UI' : '\uD83D\uDC41\uFE0F';
   };
 
-  window.gpOpenMyProfile = function () {
-    if (typeof window.gpOpenProfile === 'function') window.gpOpenProfile(myEmail());
-  };
-
   window.gpLaunchFFA = function () {
     if (typeof window.gpOpenFFA === 'function') window.gpOpenFFA();
   };
@@ -939,7 +1439,7 @@
     showHomeHub();
   };
 
-  // ===== 9. TELEGRAM DM POLLING, SIDEBAR & CONVERSATION =====
+  // ===== 11. TELEGRAM DM POLLING, SIDEBAR & ACTIVE CHAT =====
   function showTgWarn(msg) {
     var el = document.getElementById('tg-warn-bar');
     if (!el) return;
@@ -953,13 +1453,10 @@
     if (!me || !currentToken) return Promise.resolve();
     var q = 'or=(sender_email.ilike.' + encodeURIComponent(me) + ',receiver_email.ilike.' + encodeURIComponent(me) + ')';
     return window.fetch(SUPABASE_URL + '/rest/v1/direct_messages?' + q + '&select=*&order=created_at.asc&limit=400', {
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': 'Bearer ' + currentToken
-      }
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + currentToken }
     }).then(function (r) {
       if (!r.ok) {
-        if (tgActive) showTgWarn('Direct Messages table not ready. Run the Telegram SQL query in Supabase SQL Editor first.');
+        if (tgActive) showTgWarn('Direct Messages table not ready. Run the SQL query in Supabase SQL Editor.');
         return null;
       }
       showTgWarn('');
@@ -978,9 +1475,13 @@
   function startDmPolling() {
     fetchAllMyDMs();
     if (lastDmPollTimer) clearInterval(lastDmPollTimer);
+    var tickCount = 0;
     lastDmPollTimer = setInterval(function () {
       if (tgActive || homeActive) {
         fetchAllMyDMs();
+        tickCount++;
+        // Also refresh diamond balances & equipped banners every 10s
+        if (tickCount % 4 === 0) fetchUsersDirectory();
       }
     }, 2500);
   }
@@ -1020,11 +1521,7 @@
 
     window.fetch(SUPABASE_URL + '/rest/v1/direct_messages?sender_email=ilike.' + encodeURIComponent(partnerEmail) + '&receiver_email=ilike.' + encodeURIComponent(me) + '&is_read=eq.false', {
       method: 'PATCH',
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': 'Bearer ' + currentToken,
-        'Content-Type': 'application/json'
-      },
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + currentToken, 'Content-Type': 'application/json' },
       body: JSON.stringify({ is_read: true })
     }).catch(function () {});
   }
@@ -1067,10 +1564,46 @@
         email: em,
         name: u.display_name || em.split('@')[0],
         username: u.username || '',
-        avatar: u.avatar_url || ''
+        avatar: u.avatar_url || '',
+        banner: getBannerById(u.active_banner)
       };
     }
-    return { email: em, name: em.split('@')[0] || 'User', username: '', avatar: '' };
+    return { email: em, name: em.split('@')[0] || 'User', username: '', avatar: '', banner: null };
+  }
+
+  function buildSidebarRowHtml(opts) {
+    var em = opts.email;
+    var name = opts.name;
+    var av = opts.avatar;
+    var preview = opts.preview;
+    var timeStr = opts.timeStr || '';
+    var unread = opts.unread || 0;
+    var banner = opts.banner || null;
+    var selected = (activePartnerEmail === em);
+
+    var avHtml = av
+      ? '<img src="' + esc(av) + '" alt="" onerror="this.remove();" />'
+      : esc(initials(name));
+
+    var bannerBg = banner
+      ? '<img class="tg-np-art" src="' + esc(banner.file) + '" style="object-position:' + esc(banner.npPos) + ';" alt="" onerror="this.remove();" /><div class="tg-np-sheen"></div>'
+      : '';
+
+    return ''
+      + '<div class="tg-chat-item' + (banner ? ' has-banner' : '') + (selected ? ' selected' : '') + '" style="' + bannerStyleAttr(banner) + '" onclick="window.gpTgSelectChat(\'' + esc(em) + '\')">'
+      +    bannerBg
+      + '  <div class="tg-av">' + avHtml + '</div>'
+      + '  <div class="tg-item-main">'
+      + '    <div class="tg-item-top">'
+      + '      <div class="tg-item-name">' + esc(name) + (banner ? '<span class="tg-star-tag">\u2721</span>' : '') + '</div>'
+      + (timeStr ? ('<div class="tg-item-time">' + esc(timeStr) + '</div>') : '')
+      + '    </div>'
+      + '    <div class="tg-item-bot">'
+      + '      <div class="tg-item-prev"' + (opts.bluePrev ? ' style="color:#38bdf8;"' : '') + '>' + esc(preview) + '</div>'
+      + (unread > 0 ? '<span class="tg-badge">' + unread + '</span>' : '')
+      + '    </div>'
+      + '  </div>'
+      + '</div>';
   }
 
   function renderTgSidebar() {
@@ -1096,18 +1629,14 @@
 
       listEl.innerHTML = '<div class="tg-sec-hdr">Search Results (' + matches.length + ')</div>'
         + matches.map(function (u) {
-            var em = (u.email || '').toLowerCase();
-            var avHtml = u.avatar_url
-              ? '<img src="' + esc(u.avatar_url) + '" alt="" onerror="this.remove();" />'
-              : esc(initials(u.display_name));
-            return ''
-              + '<div class="tg-chat-item' + (activePartnerEmail === em ? ' selected' : '') + '" onclick="window.gpTgSelectChat(\'' + esc(em) + '\')">'
-              + '  <div class="tg-av">' + avHtml + '</div>'
-              + '  <div class="tg-item-main">'
-              + '    <div class="tg-item-name">' + esc(u.display_name || 'Member') + '</div>'
-              + '    <div class="tg-item-prev" style="color:#38bdf8;">' + (u.username ? ('@' + esc(u.username)) : 'No @username yet') + '</div>'
-              + '  </div>'
-              + '</div>';
+            return buildSidebarRowHtml({
+              email: (u.email || '').toLowerCase(),
+              name: u.display_name || 'Member',
+              avatar: u.avatar_url || '',
+              preview: u.username ? ('@' + u.username) : 'Tap to message',
+              bluePrev: !u.active_banner,
+              banner: getBannerById(u.active_banner)
+            });
           }).join('');
       return;
     }
@@ -1120,11 +1649,8 @@
       var other = (sEm === me) ? rEm : sEm;
       if (!other || other === me) continue;
 
-      if (!convMap[other]) {
-        convMap[other] = { email: other, lastMsg: m, unread: 0 };
-      } else {
-        convMap[other].lastMsg = m;
-      }
+      if (!convMap[other]) convMap[other] = { email: other, lastMsg: m, unread: 0 };
+      else convMap[other].lastMsg = m;
       if (rEm === me && !m.is_read) convMap[other].unread++;
     }
 
@@ -1138,31 +1664,25 @@
       html += '<div class="tg-sec-hdr">Chats</div>';
       html += convs.map(function (c) {
         var p = getPartnerInfo(c.email);
-        var avHtml = p.avatar
-          ? '<img src="' + esc(p.avatar) + '" alt="" onerror="this.remove();" />'
-          : esc(initials(p.name));
         var lm = c.lastMsg;
         var prefix = (lm.sender_email || '').toLowerCase() === me ? 'You: ' : '';
-        var preview = lm.msg_type === 'image'
-          ? (prefix + '\uD83D\uDCF7 Photo' + (lm.content ? ' — ' + lm.content : ''))
-          : (lm.msg_type === 'video'
-              ? (prefix + '\uD83C\uDFAC Video' + (lm.content ? ' — ' + lm.content : ''))
-              : (prefix + (lm.content || '')));
+        var preview = lm.msg_type === 'diamond_award'
+          ? ('\uD83D\uDC8E +10 Diamonds!')
+          : (lm.msg_type === 'image'
+              ? (prefix + '\uD83D\uDCF7 Photo' + (lm.content ? ' — ' + lm.content : ''))
+              : (lm.msg_type === 'video'
+                  ? (prefix + '\uD83C\uDFAC Video' + (lm.content ? ' — ' + lm.content : ''))
+                  : (prefix + (lm.content || ''))));
 
-        return ''
-          + '<div class="tg-chat-item' + (activePartnerEmail === c.email ? ' selected' : '') + '" onclick="window.gpTgSelectChat(\'' + esc(c.email) + '\')">'
-          + '  <div class="tg-av">' + avHtml + '</div>'
-          + '  <div class="tg-item-main">'
-          + '    <div class="tg-item-top">'
-          + '      <div class="tg-item-name">' + esc(p.name) + '</div>'
-          + '      <div class="tg-item-time">' + esc(formatShortTime(lm.created_at)) + '</div>'
-          + '    </div>'
-          + '    <div class="tg-item-bot">'
-          + '      <div class="tg-item-prev">' + esc(preview) + '</div>'
-          + (c.unread > 0 ? '<span class="tg-badge">' + c.unread + '</span>' : '')
-          + '    </div>'
-          + '  </div>'
-          + '</div>';
+        return buildSidebarRowHtml({
+          email: c.email,
+          name: p.name,
+          avatar: p.avatar,
+          preview: preview,
+          timeStr: formatShortTime(lm.created_at),
+          unread: c.unread,
+          banner: p.banner
+        });
       }).join('');
     }
 
@@ -1173,18 +1693,14 @@
     if (others.length > 0) {
       html += '<div class="tg-sec-hdr">People (' + others.length + ')</div>';
       html += others.map(function (u) {
-        var em = (u.email || '').toLowerCase();
-        var avHtml = u.avatar_url
-          ? '<img src="' + esc(u.avatar_url) + '" alt="" onerror="this.remove();" />'
-          : esc(initials(u.display_name));
-        return ''
-          + '<div class="tg-chat-item' + (activePartnerEmail === em ? ' selected' : '') + '" onclick="window.gpTgSelectChat(\'' + esc(em) + '\')">'
-          + '  <div class="tg-av">' + avHtml + '</div>'
-          + '  <div class="tg-item-main">'
-          + '    <div class="tg-item-name">' + esc(u.display_name || 'Member') + '</div>'
-          + '    <div class="tg-item-prev" style="color:#38bdf8;">' + (u.username ? ('@' + esc(u.username)) : 'Tap to message') + '</div>'
-          + '  </div>'
-          + '</div>';
+        return buildSidebarRowHtml({
+          email: (u.email || '').toLowerCase(),
+          name: u.display_name || 'Member',
+          avatar: u.avatar_url || '',
+          preview: u.username ? ('@' + u.username) : 'Tap to message',
+          bluePrev: !u.active_banner,
+          banner: getBannerById(u.active_banner)
+        });
       }).join('');
     }
 
@@ -1192,6 +1708,50 @@
       html = '<div style="padding:28px 16px;text-align:center;color:#7f91a4;font-size:13px;">Search a friend\'s @username above to start a private chat!</div>';
     }
     listEl.innerHTML = html;
+  }
+
+  function updatePartnerChatHeader() {
+    if (!activePartnerEmail) return;
+    var p = getPartnerInfo(activePartnerEmail);
+    var head = document.getElementById('tg-chat-head');
+    var avEl = document.getElementById('tg-p-av');
+    var nEl = document.getElementById('tg-p-name');
+    var hEl = document.getElementById('tg-p-handle');
+
+    if (head) {
+      // Remove previous banner img if any
+      var oldArt = head.querySelector('.tg-np-art');
+      if (oldArt) oldArt.remove();
+      var oldSh = head.querySelector('.tg-np-sheen');
+      if (oldSh) oldSh.remove();
+
+      if (p.banner) {
+        head.classList.add('has-banner');
+        head.style.cssText = bannerStyleAttr(p.banner);
+        var img = document.createElement('img');
+        img.className = 'tg-np-art';
+        img.src = p.banner.file;
+        img.style.objectPosition = p.banner.npPos;
+        img.style.opacity = '0.68';
+        head.insertBefore(img, head.firstChild);
+      } else {
+        head.classList.remove('has-banner');
+        head.style.cssText = '';
+      }
+    }
+
+    if (avEl) {
+      avEl.style.border = p.banner ? ('2px solid ' + p.banner.accent) : '2px solid rgba(255,255,255,0.22)';
+      avEl.innerHTML = p.avatar
+        ? '<img src="' + esc(p.avatar) + '" alt="" onerror="this.remove();" />'
+        : esc(initials(p.name));
+    }
+    if (nEl) {
+      nEl.innerHTML = esc(p.name) + (p.banner ? '<span class="tg-star-tag">\u2721</span>' : '');
+    }
+    if (hEl) {
+      hEl.textContent = (p.username ? ('@' + p.username) : 'Direct Message') + ' \u2022 Tap for profile';
+    }
   }
 
   window.gpTgSelectChat = function (partnerEmail) {
@@ -1216,18 +1776,7 @@
       if (sInp) sInp.value = '';
     }
 
-    var p = getPartnerInfo(activePartnerEmail);
-    var avEl = document.getElementById('tg-p-av');
-    var nEl = document.getElementById('tg-p-name');
-    var hEl = document.getElementById('tg-p-handle');
-    if (avEl) {
-      avEl.innerHTML = p.avatar
-        ? '<img src="' + esc(p.avatar) + '" alt="" onerror="this.remove();" />'
-        : esc(initials(p.name));
-    }
-    if (nEl) nEl.textContent = p.name;
-    if (hEl) hEl.textContent = p.username ? ('@' + p.username) : 'Direct Message';
-
+    updatePartnerChatHeader();
     renderTgSidebar();
     renderActiveChat(true);
     markConversationRead(activePartnerEmail);
@@ -1247,12 +1796,12 @@
   };
 
   window.gpTgViewPartnerProfile = function () {
-    if (activePartnerEmail && typeof window.gpOpenProfile === 'function') {
-      window.gpOpenProfile(activePartnerEmail);
+    if (activePartnerEmail) {
+      window.gpOpenUserProfile(activePartnerEmail);
     }
   };
 
-  // ===== 10. REPLY & EMOJI REACTIONS ENGINE =====
+  // ===== 12. REPLY & 120-EMOJI REACTIONS ENGINE =====
   function findMessageById(msgId) {
     for (var i = 0; i < allDMs.length; i++) {
       if (String(allDMs[i].id) === String(msgId)) return allDMs[i];
@@ -1261,48 +1810,52 @@
   }
 
   function closeReactionPicker() {
-    if (openReactPickerId === null) return;
     openReactPickerId = null;
-    var existing = document.querySelectorAll('.tg-react-picker');
-    for (var i = 0; i < existing.length; i++) existing[i].remove();
-    var rows = document.querySelectorAll('.tg-msg-row.picker-open');
-    for (var j = 0; j < rows.length; j++) rows[j].classList.remove('picker-open');
+    var bp = document.getElementById('tg-emoji-backdrop');
+    if (bp) bp.classList.remove('open');
   }
 
-  window.gpTgBgClick = function (e) {
-    if (!e || !e.target) return;
-    if (!e.target.closest('.tg-react-picker') && !e.target.closest('.tg-act-btn')) {
-      closeReactionPicker();
-    }
+  window.gpTgCloseEmojiSheet = function () {
+    closeReactionPicker();
   };
 
   window.gpTgToggleReactPicker = function (msgId, ev) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
-    if (String(openReactPickerId) === String(msgId)) {
-      closeReactionPicker();
-      return;
-    }
-    closeReactionPicker();
     openReactPickerId = msgId;
 
-    var rowEl = document.getElementById('tg-msg-' + msgId);
-    if (!rowEl) return;
-    var msgBox = rowEl.querySelector('.tg-msg');
-    if (!msgBox) return;
-
-    rowEl.classList.add('picker-open');
     var m = findMessageById(msgId);
     var reactions = (m && m.reactions && typeof m.reactions === 'object') ? m.reactions : {};
     var me = myEmail();
 
-    var picker = document.createElement('div');
-    picker.className = 'tg-react-picker';
-    picker.innerHTML = REACTION_EMOJIS.map(function (emj) {
-      var list = Array.isArray(reactions[emj]) ? reactions[emj] : [];
-      var picked = list.indexOf(me) !== -1;
-      return '<button class="tg-emoji-opt' + (picked ? ' picked' : '') + '" onclick="window.gpTgReact(' + msgId + ', \'' + emj + '\', event)">' + emj + '</button>';
-    }).join('');
-    msgBox.appendChild(picker);
+    var grid = document.getElementById('tg-emoji-grid');
+    if (grid) {
+      var html = '';
+      for (var i = 0; i < ALL_EMOJIS.length; i++) {
+        var emj = ALL_EMOJIS[i];
+        var list = Array.isArray(reactions[emj]) ? reactions[emj] : [];
+        var picked = list.indexOf(me) !== -1;
+        html += '<button class="tg-emoji-opt' + (picked ? ' picked' : '') + '" onclick="window.gpTgReactByIndex(' + msgId + ',' + i + ',event)">' + emj + '</button>';
+      }
+      grid.innerHTML = html;
+    }
+
+    var bp = document.getElementById('tg-emoji-backdrop');
+    if (bp) {
+      if (!bp.classList.contains('open')) pushNavState('emoji-picker');
+      bp.classList.add('open');
+    }
+  };
+
+  window.gpTgReactByIndex = function (msgId, emojiIdx, ev) {
+    var emj = ALL_EMOJIS[emojiIdx];
+    if (!emj) return;
+    window.gpTgReact(msgId, emj, ev);
+  };
+
+  window.gpTgReactEncoded = function (msgId, encodedEmoji, ev) {
+    try {
+      window.gpTgReact(msgId, decodeURIComponent(encodedEmoji), ev);
+    } catch (e) {}
   };
 
   window.gpTgReact = function (msgId, emoji, ev) {
@@ -1328,7 +1881,6 @@
       currentReacts[emoji] = arr;
     }
 
-    // Optimistic local update for instant feedback
     m.reactions = currentReacts;
     renderedMsgSig = '';
     renderActiveChat(false);
@@ -1343,7 +1895,7 @@
       body: JSON.stringify({ reactions: currentReacts })
     }).then(function (res) {
       if (!res.ok) {
-        showTgWarn('Reaction save failed (' + res.status + '): আগে Supabase-এ নতুন Reply & Reaction SQL কোডটা রান করো।');
+        showTgWarn('Reaction save failed (' + res.status + '): আগে Supabase-এ SQL কোডটা রান করো।');
       }
     }).catch(function () {});
   };
@@ -1406,7 +1958,7 @@
       var users = Array.isArray(reacts[emj]) ? reacts[emj] : [];
       if (users.length === 0) continue;
       var isMine = users.indexOf(me) !== -1;
-      chips += '<button class="tg-react-chip' + (isMine ? ' mine' : '') + '" onclick="window.gpTgReact(' + m.id + ', \'' + esc(emj) + '\', event)">'
+      chips += '<button class="tg-react-chip' + (isMine ? ' mine' : '') + '" onclick="window.gpTgReactEncoded(' + m.id + ', \'' + encodeURIComponent(emj) + '\', event)">'
         + esc(emj) + (users.length > 1 ? ' <span>' + users.length + '</span>' : '')
         + '</button>';
     }
@@ -1424,7 +1976,6 @@
       return (s === me && r === activePartnerEmail) || (s === activePartnerEmail && r === me);
     });
 
-    // Include reactions + read status in signature so live reactions appear immediately without restarting videos
     var sigParts = [activePartnerEmail, thread.length];
     for (var k = 0; k < thread.length; k++) {
       var tm = thread[k];
@@ -1434,7 +1985,6 @@
     var sig = sigParts.join('|');
     if (!forceScroll && sig === renderedMsgSig) return;
     renderedMsgSig = sig;
-    openReactPickerId = null;
 
     var nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 110;
 
@@ -1453,12 +2003,21 @@
         html += '<div class="tg-date-sep">' + esc(dayLabel) + '</div>';
       }
 
+      if (m.msg_type === 'diamond_award') {
+        html += ''
+          + '<div id="tg-msg-' + m.id + '" class="tg-diamond-event">'
+          + '  <div style="font-size:11px;font-weight:900;letter-spacing:1.4px;color:#7dd3fc;text-transform:uppercase;">\uD83D\uDC8E +10 DIAMONDS AWARDED</div>'
+          + '  <div style="font-size:13px;font-weight:700;color:#fff;margin-top:3px;">' + esc(m.content) + '</div>'
+          + '  <div style="font-size:10px;color:#9eb3c7;margin-top:3px;">' + esc(formatShortTime(m.created_at)) + '</div>'
+          + '</div>';
+        continue;
+      }
+
       var isOut = (m.sender_email || '').toLowerCase() === me;
       var ticks = isOut
         ? (m.is_read ? '<span style="color:#5eb5f7;">\u2713\u2713</span>' : '<span>\u2713</span>')
         : '';
 
-      // Quoted Reply Header inside bubble (if this message is a reply)
       var replyQuoteHtml = '';
       if (m.reply_to_id || m.reply_to_text) {
         replyQuoteHtml = ''
@@ -1509,7 +2068,7 @@
     markConversationRead(activePartnerEmail);
   }
 
-  // ===== 11. PHOTO & VIDEO ATTACHMENTS + SENDING IN TELEGRAM DM =====
+  // ===== 13. PHOTO & VIDEO ATTACHMENTS + SENDING =====
   function stageAttachment(file) {
     if (!file) return;
     var isImg = file.type && file.type.indexOf('image/') === 0;
@@ -1665,7 +2224,7 @@
               type: isVid ? 'video' : 'image'
             });
           } else {
-            reject(new Error('Upload failed (' + xhr.status + '): আগে Supabase-এ SQL কোডটা রান করো।'));
+            reject(new Error('Upload failed (' + xhr.status + ')'));
           }
         };
         xhr.onerror = function () { reject(new Error('Network error while uploading media.')); };
@@ -1720,9 +2279,7 @@
       isSendingDm = false;
       if (btn) btn.disabled = false;
       if (!res.ok) {
-        return res.text().then(function (t) {
-          showTgWarn('Could not send (' + res.status + '): নতুন Reply & Reaction SQL কোডটা Supabase-এ রান করে নাও। ' + t);
-        });
+        return res.text().then(function (t) { showTgWarn('Could not send (' + res.status + '): ' + t); });
       }
       if (inp) inp.value = '';
       window.gpTgClearAttach();
@@ -1753,7 +2310,7 @@
     if (lb) lb.classList.remove('open');
   };
 
-  // ===== 12. WRAP ALL OTHER MODULES FOR NATIVE BACK BUTTON SUPPORT =====
+  // ===== 14. WRAP OTHER MODULES FOR NATIVE BACK BUTTON =====
   function wrapForHistory(fnName, viewTag) {
     var orig = window[fnName];
     if (typeof orig !== 'function') return;
@@ -1782,14 +2339,12 @@
     };
   }
 
-  // Wrap submitMemberName so first-time users set Display Name + @username + Avatar together
   var prevSubmitName = window.submitMemberName;
   window.submitMemberName = function () {
     var uInp = document.getElementById('gp-setup-username');
     var errEl = document.getElementById('name-error');
     var btn = document.getElementById('save-name-btn');
-    var rawU = uInp ? uInp.value : '';
-    var cleanU = cleanUsername(rawU);
+    var cleanU = cleanUsername(uInp ? uInp.value : '');
 
     if (!isValidUsername(cleanU)) {
       if (errEl) {
@@ -1818,7 +2373,6 @@
     });
   };
 
-  // Override openNotebook: start background services & launch Home Hub
   var prevOpenNotebook = window.openNotebook;
   window.openNotebook = function (myNameArg, isoDate) {
     if (typeof prevOpenNotebook === 'function') prevOpenNotebook(myNameArg, isoDate);
@@ -1831,7 +2385,6 @@
     }
   };
 
-  // Clean Logout
   var prevGpLogout = window.gpLogout;
   window.gpLogout = function () {
     stopDmPolling();
@@ -1851,6 +2404,8 @@
     if (home) home.classList.remove('active');
     if (tg) tg.classList.remove('active');
     window.gpCloseUsernameModal();
+    window.gpCloseBannerShop();
+    window.gpCloseUserProfile();
     window.gpTgCloseLightbox();
 
     if (typeof prevGpLogout === 'function') prevGpLogout();
