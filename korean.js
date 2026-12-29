@@ -1,0 +1,1196 @@
+// ===================== GOONPIGS KOREAN QUEST ENGINE (korean.js) =====================
+// 50-Level Candy-Crush Style Winding Roadmap (TOPIK 1 -> TOPIK 4)
+// Built-in: AnkiDroid SRS Flashcards, Korean TTS Audio, Grammar Dojo, Listening/Match Games,
+//           Mystery Card Vault (Zero Spoilers), 3D Card Reveal, & Modular Level Registry.
+//
+// Future levels plug in cleanly via:
+//   window.GP_KR_REGISTER_LEVEL(1, { theme: {...}, stages: [...], rewardCard: {...} });
+// ====================================================================================
+(function () {
+  var TOTAL_LEVELS = 50;
+  var BOSS_LEVELS = [8, 20, 35, 50];
+  var ZONES = [
+    { id: 1, name: 'TOPIK 1급', title: 'Neon Seoul Alley',    start: 1,  end: 8,  color: '#ec4899', bg: 'linear-gradient(180deg, rgba(219,39,119,0.16) 0%, rgba(9,9,11,0.2) 100%)', bossLabel: 'TOPIK 1 CHECKPOINT' },
+    { id: 2, name: 'TOPIK 2급', title: 'Han River Twilight',  start: 9,  end: 20, color: '#38bdf8', bg: 'linear-gradient(180deg, rgba(56,189,248,0.14) 0%, rgba(9,9,11,0.2) 100%)', bossLabel: 'TOPIK 2 CHECKPOINT' },
+    { id: 3, name: 'TOPIK 3급', title: 'Namsan Starlight',    start: 21, end: 35, color: '#a855f7', bg: 'linear-gradient(180deg, rgba(168,85,247,0.16) 0%, rgba(9,9,11,0.2) 100%)', bossLabel: 'TOPIK 3 CHECKPOINT' },
+    { id: 4, name: 'TOPIK 4급', title: 'Crown of Seoul',      start: 36, end: 50, color: '#fbbf24', bg: 'linear-gradient(180deg, rgba(251,191,36,0.15) 0%, rgba(9,9,11,0.2) 100%)', bossLabel: 'FINAL BOSS • TOPIK 4' }
+  ];
+
+  var STORAGE_PREFIX = 'gp_kr_progress_v1_';
+  window.GP_KR_LEVELS = window.GP_KR_LEVELS || {};
+
+  // Public registry for dropping in Level 1, 2, 3... one by one without editing korean.js
+  window.GP_KR_REGISTER_LEVEL = function (levelNum, config) {
+    window.GP_KR_LEVELS[levelNum] = config || {};
+    if (krActive) {
+      if (krView === 'level' && activeLevelNum === levelNum) {
+        renderLevelHub(levelNum);
+      } else if (krView === 'map') {
+        renderRoadmap();
+      }
+    }
+  };
+
+  var krActive = false;
+  var krView = 'map'; // 'map' | 'level' | 'study' | 'vault' | 'review'
+  var activeLevelNum = 1;
+  var activeStageIdx = 0;
+  var activeStudyMode = 'anki'; // 'anki' | 'grammar' | 'quiz' | 'listen'
+  var progress = null;
+  var cloudLoaded = false;
+
+  // Active study session state
+  var sessionQueue = [];
+  var sessionIdx = 0;
+  var cardFlipped = false;
+  var quizItems = [];
+  var quizPos = 0;
+  var quizCorrect = 0;
+  var quizLocked = false;
+
+  // ===== 1. INJECT CSS =====
+  var style = document.createElement('style');
+  style.textContent = [
+    /* Launch Button in Main Interface */
+    '.kr-launch-btn { padding: 7px 14px; border: none; border-radius: 10px; background: linear-gradient(90deg, #06b6d4, #6366f1, #ec4899); color: #fff; font-size: 12px; font-weight: 900; letter-spacing: 0.4px; cursor: pointer; box-shadow: 0 0 18px rgba(99,102,241,0.45); transition: transform 0.12s, opacity 0.12s; white-space: nowrap; }',
+    '.kr-launch-btn:hover { transform: scale(1.04); opacity: 0.94; }',
+
+    /* Fullscreen Korean Quest Shell */
+    '#kr-shell { display: none; position: fixed; inset: 0; z-index: 85; flex-direction: column; background: #09090b; color: #f4f4f5; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }',
+    '#kr-shell.active { display: flex; }',
+
+    /* Top HUD */
+    '.kr-topbar { background: rgba(18,18,22,0.96); border-bottom: 1px solid #27272a; padding: 10px 16px; flex-shrink: 0; z-index: 20; backdrop-filter: blur(10px); }',
+    '.kr-top-inner { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }',
+    '.kr-brand { display: flex; align-items: center; gap: 10px; }',
+    '.kr-logo { width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(135deg, #06b6d4, #ec4899); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px; color: #fff; box-shadow: 0 0 16px rgba(236,72,153,0.4); }',
+    '.kr-title { font-size: 15px; font-weight: 900; letter-spacing: 0.6px; background: linear-gradient(90deg, #67e8f9, #f472b6, #fde047); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }',
+    '.kr-rank-sub { font-size: 11px; color: #a1a1aa; font-weight: 700; }',
+
+    '.kr-stats-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }',
+    '.kr-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: #18181b; border: 1px solid #27272a; font-size: 11px; font-weight: 800; color: #e4e4e7; }',
+    '.kr-pill strong { color: #fff; }',
+
+    '.kr-nav-row { max-width: 1120px; margin: 10px auto 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }',
+    '.kr-tabs { display: flex; gap: 6px; flex-wrap: wrap; }',
+    '.kr-tab { padding: 7px 14px; border-radius: 10px; border: 1px solid #27272a; background: #18181b; color: #a1a1aa; font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.15s; }',
+    '.kr-tab:hover { color: #fff; border-color: #3f3f46; }',
+    '.kr-tab.active { background: linear-gradient(90deg, #db2777, #7c3aed); border-color: transparent; color: #fff; box-shadow: 0 0 16px rgba(219,39,119,0.4); }',
+    '.kr-due-badge { display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 999px; background: #fbbf24; color: #09090b; font-size: 10px; font-weight: 900; }',
+    '.kr-back-btn { padding: 7px 13px; border: 1px solid #3f3f46; border-radius: 10px; background: #27272a; color: #e4e4e7; font-size: 12px; font-weight: 700; cursor: pointer; }',
+    '.kr-back-btn:hover { background: #3f3f46; }',
+
+    /* Scroll Body */
+    '.kr-body { flex: 1; overflow-y: auto; position: relative; scroll-behavior: smooth; }',
+
+    /* Zone Quick Jump Bar */
+    '.kr-zone-jump { position: sticky; top: 0; z-index: 15; background: rgba(9,9,11,0.9); backdrop-filter: blur(8px); border-bottom: 1px solid #1f1f24; padding: 8px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }',
+    '.kr-zjump-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid #27272a; background: #18181b; color: #d4d4d8; font-size: 11px; font-weight: 800; cursor: pointer; }',
+    '.kr-zjump-btn:hover { border-color: #ec4899; color: #fff; }',
+
+    /* Winding Roadmap */
+    '.kr-map-wrap { max-width: 720px; margin: 0 auto; padding: 18px 14px 80px; }',
+    '.kr-zone-block { border-radius: 26px; border: 1px solid #27272a; margin-bottom: 26px; padding: 20px 14px 30px; position: relative; overflow: hidden; }',
+    '.kr-zone-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 14px; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); }',
+    '.kr-zone-chip { font-size: 11px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; color: #09090b; }',
+    '.kr-zone-title { font-size: 18px; font-weight: 900; color: #fff; }',
+    '.kr-zone-sub { font-size: 11px; color: #a1a1aa; font-weight: 700; }',
+
+    '.kr-path-canvas { position: relative; width: 100%; }',
+    '.kr-path-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }',
+
+    /* Roadmap Node */
+    '@keyframes krNodePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(236,72,153,0.7), 0 0 24px rgba(236,72,153,0.5); } 50% { box-shadow: 0 0 0 12px rgba(236,72,153,0), 0 0 36px rgba(236,72,153,0.85); } }',
+    '@keyframes krFloatY { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -6px); } }',
+    '@keyframes krGlowBoss { 0%, 100% { box-shadow: 0 0 16px rgba(251,191,36,0.4); } 50% { box-shadow: 0 0 34px rgba(251,191,36,0.85); } }',
+
+    '.kr-node-wrap { position: absolute; transform: translate(-50%, -50%); z-index: 5; display: flex; flex-direction: column; align-items: center; }',
+    '.kr-node-btn { width: 66px; height: 66px; border-radius: 50%; border: 3px solid #3f3f46; background: radial-gradient(circle at 30% 30%, #27272a, #121215); color: #71717a; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; position: relative; transition: transform 0.15s, border-color 0.15s; overflow: hidden; }',
+    '.kr-node-btn:hover { transform: scale(1.09); }',
+    '.kr-node-btn.boss { width: 82px; height: 82px; border-radius: 22px; border-width: 3px; border-color: rgba(251,191,36,0.55); background: radial-gradient(circle at 30% 25%, #2c1e0c, #121015); }',
+    '.kr-node-btn.current { border-color: #ec4899; background: linear-gradient(135deg, #db2777, #7c3aed); color: #fff; animation: krNodePulse 2s infinite; }',
+    '.kr-node-btn.current.boss { border-color: #fbbf24; background: linear-gradient(135deg, #f59e0b, #db2777, #7c3aed); animation: krGlowBoss 2s infinite; }',
+    '.kr-node-btn.done { border-color: #34d399; background: #18181b; color: #fff; box-shadow: 0 0 18px rgba(52,211,153,0.35); }',
+    '.kr-node-btn.done img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }',
+    '.kr-node-num { font-size: 16px; font-weight: 900; line-height: 1; z-index: 2; }',
+    '.kr-node-sub { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 2px; z-index: 2; opacity: 0.9; }',
+    '.kr-node-label { margin-top: 5px; font-size: 10px; font-weight: 800; color: #a1a1aa; background: rgba(9,9,11,0.85); padding: 2px 8px; border-radius: 999px; border: 1px solid #27272a; white-space: nowrap; }',
+    '.kr-node-label.boss-lbl { color: #fbbf24; border-color: rgba(251,191,36,0.45); }',
+    '.kr-here-tag { position: absolute; top: -28px; left: 50%; transform: translateX(-50%); background: #ec4899; color: #fff; font-size: 9px; font-weight: 900; letter-spacing: 0.8px; padding: 3px 8px; border-radius: 999px; white-space: nowrap; box-shadow: 0 4px 12px rgba(236,72,153,0.6); animation: krFloatY 1.5s infinite; }',
+
+    /* Level Arena / Dynamic Theme Room */
+    '.kr-level-page { min-height: 100%; padding: 22px 16px 60px; position: relative; overflow: hidden; }',
+    '.kr-level-inner { max-width: 960px; margin: 0 auto; position: relative; z-index: 3; display: flex; flex-direction: column; gap: 18px; }',
+    '.kr-ambient-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }',
+    '@keyframes krDrift { 0% { transform: translateY(105%) rotate(0deg); opacity: 0; } 15% { opacity: 0.45; } 85% { opacity: 0.45; } 100% { transform: translateY(-15%) rotate(360deg); opacity: 0; } }',
+    '.kr-particle { position: absolute; bottom: -30px; animation: krDrift linear infinite; user-select: none; }',
+
+    '.kr-hero-card { background: rgba(24,24,27,0.88); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); border-radius: 22px; padding: 20px; display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; }',
+    '.kr-bloom-track { height: 10px; background: #09090b; border: 1px solid #27272a; border-radius: 999px; overflow: hidden; margin-top: 8px; }',
+    '.kr-bloom-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #06b6d4, #ec4899, #fbbf24); transition: width 0.5s ease; }',
+
+    '.kr-mystery-mini { width: 112px; height: 148px; border-radius: 16px; border: 2px solid #ec4899; background: linear-gradient(145deg, #271530, #111115); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px; position: relative; overflow: hidden; box-shadow: 0 10px 28px rgba(236,72,153,0.28); }',
+    '.kr-mystery-mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }',
+
+    /* 10 Stages Grid */
+    '.kr-stages-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }',
+    '.kr-stage-card { background: rgba(24,24,27,0.9); border: 1px solid #27272a; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; transition: transform 0.14s, border-color 0.14s; }',
+    '.kr-stage-card.playable { cursor: pointer; border-color: rgba(236,72,153,0.45); }',
+    '.kr-stage-card.playable:hover { transform: translateY(-3px); border-color: #ec4899; box-shadow: 0 10px 25px rgba(236,72,153,0.2); }',
+    '.kr-stage-card.cleared { border-color: #10b981; background: rgba(16,185,129,0.08); }',
+    '.kr-stage-card.empty { opacity: 0.72; border-style: dashed; }',
+    '.kr-stage-top { display: flex; align-items: center; justify-content: space-between; }',
+    '.kr-stage-badge { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; padding: 3px 8px; border-radius: 999px; background: #27272a; color: #d4d4d8; }',
+    '.kr-stage-card.cleared .kr-stage-badge { background: rgba(16,185,129,0.2); color: #34d399; }',
+    '.kr-stage-card.playable:not(.cleared) .kr-stage-badge { background: rgba(236,72,153,0.2); color: #f9a8d4; }',
+
+    '.kr-empty-banner { background: rgba(24,24,27,0.92); border: 1px dashed rgba(236,72,153,0.5); border-radius: 18px; padding: 20px; text-align: center; }',
+
+    /* Study Session (AnkiDroid Flashcard + Grammar + Quiz) */
+    '.kr-study-wrap { max-width: 680px; margin: 22px auto 60px; padding: 0 16px; display: flex; flex-direction: column; gap: 16px; }',
+    '.kr-mode-pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }',
+    '.kr-mode-pill { padding: 8px 14px; border-radius: 11px; border: 1px solid #27272a; background: #18181b; color: #a1a1aa; font-size: 12px; font-weight: 800; cursor: pointer; }',
+    '.kr-mode-pill.active { background: linear-gradient(90deg, #06b6d4, #6366f1); color: #fff; border-color: transparent; }',
+
+    '.kr-anki-card { min-height: 310px; background: linear-gradient(145deg, #1d1d22, #121216); border: 2px solid #27272a; border-radius: 24px; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.6); transition: border-color 0.2s, transform 0.15s; }',
+    '.kr-anki-card:hover { border-color: #ec4899; }',
+    '.kr-korean-big { font-size: 46px; font-weight: 900; color: #fff; letter-spacing: 1px; margin-bottom: 8px; }',
+    '.kr-tts-btn { padding: 8px 16px; border-radius: 999px; border: 1px solid #3f3f46; background: #27272a; color: #67e8f9; font-size: 12px; font-weight: 800; cursor: pointer; margin-top: 8px; }',
+    '.kr-tts-btn:hover { border-color: #67e8f9; background: #1f2937; }',
+    '.kr-anki-divider { width: 100%; height: 1px; background: #27272a; margin: 18px 0; }',
+    '.kr-anki-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }',
+    '.kr-rate-btn { padding: 12px 8px; border: none; border-radius: 12px; color: #fff; font-weight: 900; font-size: 13px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }',
+    '.kr-rate-btn small { font-size: 10px; font-weight: 700; opacity: 0.85; }',
+    '.kr-rate-again { background: #dc2626; }',
+    '.kr-rate-hard  { background: #d97706; }',
+    '.kr-rate-good  { background: #059669; }',
+    '.kr-rate-easy  { background: #2563eb; }',
+
+    '.kr-quiz-opt { width: 100%; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid #3f3f46; background: #18181b; color: #f4f4f5; font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.15s; }',
+    '.kr-quiz-opt:hover { border-color: #ec4899; background: #221625; }',
+    '.kr-quiz-opt.ok { border-color: #10b981; background: rgba(16,185,129,0.2); color: #34d399; }',
+    '.kr-quiz-opt.bad { border-color: #ef4444; background: rgba(239,68,68,0.2); color: #f87171; }',
+
+    /* Card Vault Grid */
+    '.kr-vault-wrap { max-width: 1060px; margin: 0 auto; padding: 22px 16px 70px; }',
+    '.kr-vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 16px; }',
+    '.kr-vcard { aspect-ratio: 3 / 4; border-radius: 18px; border: 2px solid #27272a; background: linear-gradient(145deg, #1b1b20, #0f0f12); position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 12px; transition: transform 0.2s, box-shadow 0.2s; }',
+    '.kr-vcard.boss-slot { border-color: rgba(251,191,36,0.55); background: linear-gradient(145deg, #271b0d, #111014); }',
+    '.kr-vcard.unlocked { cursor: pointer; border-color: #ec4899; box-shadow: 0 12px 30px rgba(236,72,153,0.25); }',
+    '.kr-vcard.unlocked:hover { transform: translateY(-5px) scale(1.02); box-shadow: 0 18px 40px rgba(236,72,153,0.45); }',
+    '.kr-vcard.unlocked img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }',
+    '.kr-vcard-overlay { position: absolute; inset: auto 0 0 0; padding: 10px 8px; background: linear-gradient(0deg, rgba(0,0,0,0.92), transparent); text-align: left; }',
+
+    /* Modal (Locked Teaser & 3D Card Unlock Reveal) */
+    '#kr-modal { display: none; position: fixed; inset: 0; z-index: 210; background: rgba(0,0,0,0.86); backdrop-filter: blur(8px); align-items: center; justify-content: center; padding: 16px; }',
+    '#kr-modal.open { display: flex; }',
+    '@keyframes krCardFlipIn { 0% { transform: perspective(900px) rotateY(180deg) scale(0.6); opacity: 0; } 70% { transform: perspective(900px) rotateY(-12deg) scale(1.05); opacity: 1; } 100% { transform: perspective(900px) rotateY(0deg) scale(1); opacity: 1; } }',
+    '.kr-modal-box { background: #18181b; border: 1px solid #3f3f46; border-radius: 24px; max-width: 420px; width: 100%; padding: 26px 22px; text-align: center; box-shadow: 0 25px 70px rgba(0,0,0,0.85); }',
+    '.kr-reveal-card { width: 230px; height: 310px; margin: 14px auto 18px; border-radius: 20px; border: 3px solid #fbbf24; overflow: hidden; position: relative; box-shadow: 0 0 45px rgba(251,191,36,0.55); animation: krCardFlipIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards; background: #09090b; }',
+    '.kr-reveal-card img { width: 100%; height: 100%; object-fit: cover; display: block; }',
+
+    '@media (max-width: 720px) {',
+    '  .kr-hero-card { grid-template-columns: 1fr; text-align: center; }',
+    '  .kr-mystery-mini { margin: 0 auto; }',
+    '  .kr-anki-btns { grid-template-columns: repeat(2, 1fr); }',
+    '  .kr-korean-big { font-size: 36px; }',
+    '}'
+  ].join('\n');
+  document.head.appendChild(style);
+
+  // ===== 2. HELPERS =====
+  function esc(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function myEmail() {
+    return (typeof currentEmail !== 'undefined' && currentEmail) ? currentEmail.toLowerCase() : 'guest';
+  }
+
+  function isBossLevel(lvl) {
+    return BOSS_LEVELS.indexOf(lvl) !== -1;
+  }
+
+  function getZoneForLevel(lvl) {
+    for (var i = 0; i < ZONES.length; i++) {
+      if (lvl >= ZONES[i].start && lvl <= ZONES[i].end) return ZONES[i];
+    }
+    return ZONES[0];
+  }
+
+  function getRankTitle(highestUnlocked) {
+    if (highestUnlocked >= 50) return 'TOPIK IV Legend';
+    if (highestUnlocked >= 36) return 'TOPIK IV Challenger';
+    if (highestUnlocked >= 21) return 'TOPIK III Explorer';
+    if (highestUnlocked >= 9)  return 'TOPIK II Voyager';
+    return 'TOPIK I Apprentice';
+  }
+
+  function defaultProgress() {
+    return {
+      unlocked_level: 1,
+      xp: 0,
+      streak: 0,
+      last_study_day: '',
+      stages_done: {},     // e.g. { "1": [0,1,2] }
+      unlocked_cards: {},  // e.g. { "1": { name: "...", image: "...", unlockedAt: "..." } }
+      srs: {}              // e.g. { "w_id": { ko, en, bn, ex, exTrans, intervalDays, dueAt, reps } }
+    };
+  }
+
+  function loadLocalProgress() {
+    var key = STORAGE_PREFIX + myEmail();
+    try {
+      var raw = window.localStorage.getItem(key);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        return Object.assign(defaultProgress(), parsed);
+      }
+    } catch (e) {}
+    return defaultProgress();
+  }
+
+  function saveProgress() {
+    if (!progress) return;
+    var key = STORAGE_PREFIX + myEmail();
+    try { window.localStorage.setItem(key, JSON.stringify(progress)); } catch (e) {}
+
+    // Cloud sync to Supabase if table exists
+    var em = myEmail();
+    if (em && em !== 'guest' && typeof currentToken !== 'undefined' && currentToken) {
+      fetch(SUPABASE_URL + '/rest/v1/korean_progress?on_conflict=email', {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + currentToken,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          email: em,
+          unlocked_level: progress.unlocked_level,
+          xp: progress.xp,
+          streak: progress.streak,
+          data: progress,
+          updated_at: new Date().toISOString()
+        })
+      }).catch(function () {});
+    }
+  }
+
+  function loadCloudProgress() {
+    var em = myEmail();
+    if (!em || em === 'guest' || typeof currentToken === 'undefined' || !currentToken) {
+      return Promise.resolve();
+    }
+    return fetch(SUPABASE_URL + '/rest/v1/korean_progress?email=eq.' + encodeURIComponent(em) + '&select=*', {
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + currentToken
+      }
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        cloudLoaded = true;
+        if (rows && rows[0] && rows[0].data) {
+          var cloud = Object.assign(defaultProgress(), rows[0].data);
+          // Keep whichever has higher XP / progress
+          if ((cloud.xp || 0) >= (progress.xp || 0) && (cloud.unlocked_level || 1) >= (progress.unlocked_level || 1)) {
+            progress = cloud;
+            try { window.localStorage.setItem(STORAGE_PREFIX + em, JSON.stringify(progress)); } catch (e) {}
+          }
+        }
+      }).catch(function () {});
+  }
+
+  function touchStreak(xpGain) {
+    var today = new Date().toISOString().slice(0, 10);
+    if (progress.last_study_day !== today) {
+      var yest = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      progress.streak = (progress.last_study_day === yest) ? ((progress.streak || 0) + 1) : 1;
+      progress.last_study_day = today;
+    }
+    if (xpGain) progress.xp = (progress.xp || 0) + xpGain;
+    saveProgress();
+    updateTopHUD();
+  }
+
+  function getDueSrsCards() {
+    if (!progress || !progress.srs) return [];
+    var now = Date.now();
+    var due = [];
+    for (var k in progress.srs) {
+      if (Object.prototype.hasOwnProperty.call(progress.srs, k)) {
+        var item = progress.srs[k];
+        if (!item.dueAt || item.dueAt <= now) {
+          due.push(Object.assign({ id: k }, item));
+        }
+      }
+    }
+    return due;
+  }
+
+  function countMasteredWords() {
+    if (!progress || !progress.srs) return 0;
+    var c = 0;
+    for (var k in progress.srs) {
+      if (Object.prototype.hasOwnProperty.call(progress.srs, k)) c++;
+    }
+    return c;
+  }
+
+  function countUnlockedCards() {
+    if (!progress || !progress.unlocked_cards) return 0;
+    return Object.keys(progress.unlocked_cards).length;
+  }
+
+  // Free Browser Korean TTS
+  window.gpKrSpeak = function (text, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    if (!text || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR';
+      u.rate = 0.88;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  };
+
+  // ===== 3. MOUNT LAUNCH BUTTON & SHELL =====
+  function mountKoreanUI() {
+    // 1. Prominent Launch Button in Desktop Battle Header (fallback to Chat Actions)
+    var bHeader = document.querySelector('#battle-shell .battle-header');
+    if (bHeader && !document.getElementById('kr-open-btn')) {
+      var btn = document.createElement('button');
+      btn.id = 'kr-open-btn';
+      btn.className = 'kr-launch-btn';
+      btn.textContent = '\uD83C\uDDF0\uD83C\uDDF7 Korean Quest';
+      btn.onclick = function () { window.gpOpenKorean(); };
+      bHeader.appendChild(btn);
+    } else if (!document.getElementById('kr-open-btn')) {
+      var cAct = document.querySelector('.chat-actions');
+      if (cAct) {
+        var cBtn = document.createElement('button');
+        cBtn.id = 'kr-open-btn';
+        cBtn.className = 'kr-launch-btn';
+        cBtn.textContent = '\uD83C\uDDF0\uD83C\uDDF7 Korean';
+        cBtn.onclick = function () { window.gpOpenKorean(); };
+        cAct.insertBefore(cBtn, cAct.firstChild);
+      }
+    }
+
+    // 2. Mobile Tab Bar Button
+    var mTabs = document.querySelector('.gp-mobile-tabs');
+    if (mTabs && !document.getElementById('mtab-kr')) {
+      var mBtn = document.createElement('button');
+      mBtn.id = 'mtab-kr';
+      mBtn.className = 'gp-mobile-tab-btn';
+      mBtn.textContent = '\uD83C\uDDF0\uD83C\uDDF7 Korean';
+      mBtn.onclick = function () { window.gpOpenKorean(); };
+      mTabs.appendChild(mBtn);
+    }
+
+    // 3. Fullscreen Shell
+    if (!document.getElementById('kr-shell')) {
+      var shell = document.createElement('div');
+      shell.id = 'kr-shell';
+      shell.innerHTML = ''
+        + '<div class="kr-topbar">'
+        + '  <div class="kr-top-inner">'
+        + '    <div class="kr-brand">'
+        + '      <div class="kr-logo">\uD55C</div>'
+        + '      <div>'
+        + '        <div class="kr-title">SEOUL QUEST &bull; TOPIK I &rarr; IV</div>'
+        + '        <div id="kr-rank-sub" class="kr-rank-sub">TOPIK I Apprentice</div>'
+        + '      </div>'
+        + '    </div>'
+        + '    <div class="kr-stats-bar">'
+        + '      <span class="kr-pill">\uD83D\uDD25 <strong id="kr-stat-streak">0d</strong></span>'
+        + '      <span class="kr-pill">\u26A1 <strong id="kr-stat-xp">0</strong> XP</span>'
+        + '      <span class="kr-pill">\uD83C\uDCCF <strong id="kr-stat-cards">0</strong>/50</span>'
+        + '      <span class="kr-pill">\uD83D\uDCDA <strong id="kr-stat-words">0</strong>/5000</span>'
+        + '      <button class="kr-back-btn" onclick="window.gpCloseKorean()">&larr; Back</button>'
+        + '    </div>'
+        + '  </div>'
+        + '  <div class="kr-nav-row">'
+        + '    <div class="kr-tabs">'
+        + '      <button id="kr-tab-map" class="kr-tab active" onclick="window.gpKrSwitchView(\'map\')">\uD83D\uDDFA\uFE0F 50-Level Roadmap</button>'
+        + '      <button id="kr-tab-vault" class="kr-tab" onclick="window.gpKrSwitchView(\'vault\')">\uD83C\uDCCF Card Vault</button>'
+        + '      <button id="kr-tab-review" class="kr-tab" onclick="window.gpKrSwitchView(\'review\')">\uD83E\uDDE0 Anki Review <span id="kr-due-badge" class="kr-due-badge" style="display:none;">0</span></button>'
+        + '    </div>'
+        + '    <div id="kr-nav-right"></div>'
+        + '  </div>'
+        + '</div>'
+        + '<div id="kr-body" class="kr-body"></div>';
+      document.body.appendChild(shell);
+    }
+
+    // 4. Modal for Locked Teasers & 3D Card Reveal
+    if (!document.getElementById('kr-modal')) {
+      var modal = document.createElement('div');
+      modal.id = 'kr-modal';
+      modal.onclick = function (e) { if (e.target === modal) window.gpKrCloseModal(); };
+      modal.innerHTML = '<div id="kr-modal-box" class="kr-modal-box"></div>';
+      document.body.appendChild(modal);
+    }
+  }
+
+  function updateTopHUD() {
+    if (!progress) return;
+    var rEl = document.getElementById('kr-rank-sub');
+    var sEl = document.getElementById('kr-stat-streak');
+    var xEl = document.getElementById('kr-stat-xp');
+    var cEl = document.getElementById('kr-stat-cards');
+    var wEl = document.getElementById('kr-stat-words');
+    var dEl = document.getElementById('kr-due-badge');
+
+    if (rEl) rEl.textContent = getRankTitle(progress.unlocked_level || 1) + ' \u2022 Level ' + (progress.unlocked_level || 1) + ' of 50';
+    if (sEl) sEl.textContent = (progress.streak || 0) + 'd';
+    if (xEl) xEl.textContent = progress.xp || 0;
+    if (cEl) cEl.textContent = countUnlockedCards();
+    if (wEl) wEl.textContent = countMasteredWords();
+
+    var dueCount = getDueSrsCards().length;
+    if (dEl) {
+      dEl.textContent = dueCount;
+      dEl.style.display = dueCount > 0 ? 'inline-block' : 'none';
+    }
+
+    ['map', 'vault', 'review'].forEach(function (t) {
+      var b = document.getElementById('kr-tab-' + t);
+      if (b) b.classList.toggle('active', krView === t || (t === 'map' && (krView === 'level' || krView === 'study')));
+    });
+  }
+
+  // ===== 4. RENDER: 50-LEVEL CANDY CRUSH WINDING ROADMAP =====
+  function renderRoadmap() {
+    krView = 'map';
+    updateTopHUD();
+    var body = document.getElementById('kr-body');
+    var navR = document.getElementById('kr-nav-right');
+    if (navR) {
+      navR.innerHTML = '<button class="kr-zjump-btn" onclick="window.gpKrJumpCurrent()">\uD83D\uDCCD Jump to Level ' + (progress.unlocked_level || 1) + '</button>';
+    }
+    if (!body) return;
+
+    var jumpBar = '<div class="kr-zone-jump">'
+      + ZONES.map(function (z) {
+          return '<button class="kr-zjump-btn" onclick="window.gpKrScrollZone(' + z.id + ')">'
+            + '<span style="color:' + z.color + ';">\u25CF</span> ' + esc(z.name) + ' (Lv ' + z.start + '-' + z.end + ')</button>';
+        }).join('')
+      + '</div>';
+
+    var zonesHtml = '';
+    var stepY = 108;
+    var padTop = 64;
+    var padBot = 58;
+    // Smooth winding X percentages (left -> center -> right -> center -> left)
+    var xWave = [50, 74, 80, 62, 34, 20, 28, 52];
+
+    for (var zi = 0; zi < ZONES.length; zi++) {
+      var z = ZONES[zi];
+      var count = (z.end - z.start) + 1;
+      var canvasH = padTop + (count - 1) * stepY + padBot;
+      var pts = [];
+      var nodesHtml = '';
+
+      for (var i = 0; i < count; i++) {
+        var lvl = z.start + i;
+        var boss = isBossLevel(lvl);
+        var xPct = boss ? 50 : xWave[(lvl - 1) % xWave.length];
+        var yPx = padTop + i * stepY;
+        pts.push({ x: xPct, y: yPx, lvl: lvl });
+
+        var unlocked = lvl <= (progress.unlocked_level || 1);
+        var cardObj = progress.unlocked_cards && progress.unlocked_cards[String(lvl)];
+        var isDone = !!cardObj;
+        var isCurrent = (lvl === (progress.unlocked_level || 1)) && !isDone;
+        var hasContent = !!(window.GP_KR_LEVELS[lvl] && window.GP_KR_LEVELS[lvl].stages && window.GP_KR_LEVELS[lvl].stages.length > 0);
+        var doneStages = (progress.stages_done && progress.stages_done[String(lvl)]) ? progress.stages_done[String(lvl)].length : 0;
+
+        var cls = 'kr-node-btn'
+          + (boss ? ' boss' : '')
+          + (isDone ? ' done' : (isCurrent ? ' current' : ''));
+
+        var inner = '';
+        if (isDone && cardObj && cardObj.image) {
+          inner = '<img src="' + esc(cardObj.image) + '" alt="Unlocked" />'
+            + '<span style="position:relative;z-index:2;background:rgba(0,0,0,0.68);padding:2px 6px;border-radius:8px;font-size:11px;font-weight:900;color:#34d399;">\u2605 ' + lvl + '</span>';
+        } else if (unlocked) {
+          inner = '<span class="kr-node-num">' + lvl + '</span>'
+            + '<span class="kr-node-sub">' + (boss ? 'BOSS' : (doneStages + '/10')) + '</span>';
+        } else {
+          // ZERO SPOILERS on locked nodes
+          inner = '<span class="kr-node-num" style="font-size:15px;">' + (boss ? '\uD83D\uDC51' : '\uD83D\uDD12') + '</span>'
+            + '<span class="kr-node-sub">Lv ' + lvl + '</span>';
+        }
+
+        var labelText = isDone
+          ? ('\u2605 ' + esc(cardObj.name || ('Level ' + lvl)))
+          : (boss ? z.bossLabel : (isCurrent ? (hasContent ? 'Tap to Play' : 'Ready for Content') : ('Mystery #' + lvl)));
+
+        nodesHtml += ''
+          + '<div id="kr-node-' + lvl + '" class="kr-node-wrap" style="left:' + xPct + '%;top:' + yPx + 'px;">'
+          + (isCurrent ? '<div class="kr-here-tag">YOU ARE HERE</div>' : '')
+          + '  <button class="' + cls + '" onclick="window.gpKrClickNode(' + lvl + ')">' + inner + '</button>'
+          + '  <div class="kr-node-label' + (boss ? ' boss-lbl' : '') + '">' + labelText + '</div>'
+          + '</div>';
+      }
+
+      // Build smooth SVG Bezier path connecting all nodes in this Zone (viewBox width 1000 x canvasH)
+      var pathD = '';
+      for (var p = 0; p < pts.length; p++) {
+        var px = pts[p].x * 10;
+        var py = pts[p].y;
+        if (p === 0) {
+          pathD += 'M ' + px + ' ' + py;
+        } else {
+          var prevX = pts[p - 1].x * 10;
+          var prevY = pts[p - 1].y;
+          var midY = (prevY + py) / 2;
+          pathD += ' C ' + prevX + ' ' + midY + ', ' + px + ' ' + midY + ', ' + px + ' ' + py;
+        }
+      }
+
+      zonesHtml += ''
+        + '<div id="kr-zone-' + z.id + '" class="kr-zone-block" style="background:' + z.bg + ';border-color:' + z.color + '44;">'
+        + '  <div class="kr-zone-head">'
+        + '    <div>'
+        + '      <span class="kr-zone-chip" style="background:' + z.color + ';">' + esc(z.name) + '</span>'
+        + '      <div class="kr-zone-title" style="margin-top:6px;">' + esc(z.title) + '</div>'
+        + '    </div>'
+        + '    <div class="kr-zone-sub">Levels ' + z.start + ' &ndash; ' + z.end + ' &bull; ' + (count * 100) + ' Words</div>'
+        + '  </div>'
+        + '  <div class="kr-path-canvas" style="height:' + canvasH + 'px;">'
+        + '    <svg class="kr-path-svg" viewBox="0 0 1000 ' + canvasH + '" preserveAspectRatio="none">'
+        + '      <path d="' + pathD + '" fill="none" stroke="' + z.color + '" stroke-opacity="0.22" stroke-width="18" stroke-linecap="round" />'
+        + '      <path d="' + pathD + '" fill="none" stroke="' + z.color + '" stroke-opacity="0.65" stroke-width="5" stroke-dasharray="12 10" stroke-linecap="round" />'
+        + '    </svg>'
+        +      nodesHtml
+        + '  </div>'
+        + '</div>';
+    }
+
+    body.innerHTML = jumpBar + '<div class="kr-map-wrap">' + zonesHtml + '</div>';
+  }
+
+  window.gpKrScrollZone = function (zId) {
+    var el = document.getElementById('kr-zone-' + zId);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  window.gpKrJumpCurrent = function () {
+    var el = document.getElementById('kr-node-' + (progress.unlocked_level || 1));
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  window.gpKrClickNode = function (lvl) {
+    var unlocked = lvl <= (progress.unlocked_level || 1);
+    if (!unlocked) {
+      var z = getZoneForLevel(lvl);
+      var boss = isBossLevel(lvl);
+      openModal(''
+        + '<div style="font-size:44px;margin-bottom:8px;">' + (boss ? '\uD83D\uDC51' : '\uD83D\uDD12') + '</div>'
+        + '<div style="font-size:11px;font-weight:900;letter-spacing:2px;color:' + z.color + ';text-transform:uppercase;">' + esc(z.name) + (boss ? ' &bull; CHECKPOINT BOSS' : '') + '</div>'
+        + '<h3 style="font-size:24px;font-weight:900;color:#fff;margin:6px 0 8px;">Level ' + lvl + ' Sealed</h3>'
+        + '<p style="font-size:13px;color:#a1a1aa;line-height:1.6;margin-bottom:18px;">'
+        +   'Complete <strong style="color:#fff;">Level ' + (lvl - 1) + '</strong> to break the seal and enter this Mystery Realm. '
+        +   (boss ? 'A special Checkpoint Boss Card is hidden behind this gate!' : 'An unknown collectible card is waiting at 100% completion.')
+        + '</p>'
+        + '<button class="kr-tab active" style="padding:10px 24px;" onclick="window.gpKrCloseModal()">Got it</button>'
+      );
+      return;
+    }
+    renderLevelHub(lvl);
+  };
+
+  // ===== 5. RENDER: LEVEL HUB (DYNAMIC THEME + 10 STAGES + ZERO SPOILERS) =====
+  function renderLevelHub(lvl) {
+    krView = 'level';
+    activeLevelNum = lvl;
+    updateTopHUD();
+
+    var body = document.getElementById('kr-body');
+    var navR = document.getElementById('kr-nav-right');
+    if (navR) {
+      navR.innerHTML = '<button class="kr-back-btn" onclick="window.gpKrSwitchView(\'map\')">&larr; Back to Roadmap</button>';
+    }
+    if (!body) return;
+
+    var z = getZoneForLevel(lvl);
+    var boss = isBossLevel(lvl);
+    var cfg = window.GP_KR_LEVELS[lvl] || null;
+    var theme = (cfg && cfg.theme) ? cfg.theme : {
+      bg: 'radial-gradient(circle at top right, ' + z.color + '26 0%, #09090b 62%)',
+      accent: z.color,
+      particles: boss ? ['\u2728', '\uD83D\uDC51', '\u2B50'] : ['\u2728', '\u25C7', '\u2022'],
+      subtitle: boss ? 'Checkpoint Boss Realm • Defeat all stages to unlock the Boss Card' : 'Mystery Realm • Complete all 10 missions to unveil the hidden card'
+    };
+
+    var doneList = (progress.stages_done && progress.stages_done[String(lvl)]) ? progress.stages_done[String(lvl)] : [];
+    var pct = Math.min(100, Math.round((doneList.length / 10) * 100));
+    var unlockedCard = progress.unlocked_cards && progress.unlocked_cards[String(lvl)];
+
+    // Ambient floating particles (subtle thematic hints bloom as pct rises!)
+    var particlesHtml = '';
+    var pList = theme.particles || ['\u2728'];
+    var pCount = Math.max(8, Math.round(8 + (pct / 10)));
+    for (var pi = 0; pi < pCount; pi++) {
+      var sym = pList[pi % pList.length];
+      var left = ((pi * 17 + 7) % 94) + 3;
+      var dur = 9 + (pi % 7) * 2;
+      var delay = -(pi * 1.4);
+      var size = 14 + (pi % 4) * 5;
+      particlesHtml += '<span class="kr-particle" style="left:' + left + '%;font-size:' + size + 'px;animation-duration:' + dur + 's;animation-delay:' + delay + 's;color:' + (theme.accent || z.color) + ';">' + sym + '</span>';
+    }
+
+    // Subtle aesthetic relic unlocks (only if provided in level config — never spoils name!)
+    var relicsHtml = '';
+    if (theme.relics && theme.relics.length > 0) {
+      relicsHtml = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">'
+        + theme.relics.map(function (r, idx) {
+            var reqPct = (idx + 1) * 25;
+            var shown = pct >= reqPct || !!unlockedCard;
+            return '<span style="font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;background:' + (shown ? 'rgba(255,255,255,0.1)' : '#111114') + ';border:1px solid ' + (shown ? (theme.accent || z.color) : '#27272a') + ';color:' + (shown ? '#fff' : '#52525b') + ';">'
+              + (shown ? (r.icon + ' ' + esc(r.label)) : ('\uD83D\uDD12 Motif at ' + reqPct + '%')) + '</span>';
+          }).join('')
+        + '</div>';
+    }
+
+    // Mystery Card Preview Box
+    var mysteryCardHtml = unlockedCard
+      ? '<div class="kr-mystery-mini" style="border-color:#34d399;cursor:pointer;" onclick="window.gpKrInspectCard(' + lvl + ')">'
+        + (unlockedCard.image ? '<img src="' + esc(unlockedCard.image) + '" alt="' + esc(unlockedCard.name) + '" />' : '')
+        + '<div class="kr-vcard-overlay"><div style="font-size:11px;font-weight:900;color:#fff;">' + esc(unlockedCard.name) + '</div><div style="font-size:9px;color:#34d399;font-weight:800;">UNLOCKED</div></div>'
+        + '</div>'
+      : '<div class="kr-mystery-mini" style="border-color:' + (theme.accent || z.color) + ';">'
+        + '  <div style="font-size:34px;font-weight:900;color:' + (theme.accent || z.color) + ';">?</div>'
+        + '  <div style="font-size:10px;font-weight:900;letter-spacing:1px;color:#e4e4e7;margin-top:6px;">' + (boss ? 'BOSS CARD' : 'MYSTERY CARD') + '</div>'
+        + '  <div style="font-size:10px;color:#a1a1aa;margin-top:4px;">Unlocks at 100%</div>'
+        + '</div>';
+
+    // 10 Mission Stages
+    var hasStages = !!(cfg && cfg.stages && cfg.stages.length > 0);
+    var stagesHtml = '';
+    for (var s = 0; s < 10; s++) {
+      var stData = (hasStages && cfg.stages[s]) ? cfg.stages[s] : null;
+      var isCleared = doneList.indexOf(s) !== -1;
+
+      if (stData) {
+        var vocabCount = stData.vocab ? stData.vocab.length : 0;
+        var gramCount = stData.grammar ? stData.grammar.length : 0;
+        stagesHtml += ''
+          + '<div class="kr-stage-card playable' + (isCleared ? ' cleared' : '') + '" onclick="window.gpKrStartStage(' + lvl + ',' + s + ')">'
+          + '  <div class="kr-stage-top">'
+          + '    <span class="kr-stage-badge">' + (isCleared ? '\u2713 CLEARED' : ('MISSION ' + (s + 1))) + '</span>'
+          + '    <span style="font-size:11px;color:#a1a1aa;font-weight:800;">' + vocabCount + 'W' + (gramCount ? ' + ' + gramCount + 'G' : '') + '</span>'
+          + '  </div>'
+          + '  <div style="font-size:14px;font-weight:900;color:#fff;">' + esc(stData.title || ('Stage ' + (s + 1))) + '</div>'
+          + '  <div style="font-size:11px;color:#a1a1aa;">Anki Cards &bull; Grammar &bull; Quiz</div>'
+          + '</div>';
+      } else {
+        stagesHtml += ''
+          + '<div class="kr-stage-card empty">'
+          + '  <div class="kr-stage-top">'
+          + '    <span class="kr-stage-badge">STAGE ' + (s + 1) + '</span>'
+          + '    <span style="font-size:11px;color:#52525b;font-weight:700;">10 Words</span>'
+          + '  </div>'
+          + '  <div style="font-size:13px;font-weight:800;color:#71717a;">Awaiting Content</div>'
+          + '  <div style="font-size:11px;color:#52525b;">Vocab + Grammar slot ready</div>'
+          + '</div>';
+      }
+    }
+
+    var emptyNote = !hasStages
+      ? '<div class="kr-empty-banner">'
+        + '  <div style="font-size:15px;font-weight:900;color:#fff;margin-bottom:6px;">Level ' + lvl + ' Interface Ready &mdash; Content Empty</div>'
+        + '  <div style="font-size:13px;color:#a1a1aa;line-height:1.6;max-width:560px;margin:0 auto;">'
+        + '    এই লেভেলের ভোকাবুলারি আর গ্রামার তুমি যখনই দেবে, তখনই এই ১০টা স্টেজে কাস্টম থিম, Anki ফ্ল্যাশকার্ড, কোরিয়ান অডিও, মিনি-গেম আর সিক্রেট রিওয়ার্ড কার্ড বসে যাবে।'
+        + '  </div>'
+        + '</div>'
+      : '';
+
+    var claimBtn = (hasStages && pct >= 100 && !unlockedCard)
+      ? '<div style="text-align:center;"><button class="kr-tab active" style="padding:14px 30px;font-size:15px;" onclick="window.gpKrClaimLevelCard(' + lvl + ')">\u2728 UNLOCK LEVEL ' + lvl + ' MYSTERY CARD!</button></div>'
+      : '';
+
+    body.innerHTML = ''
+      + '<div class="kr-level-page" style="background:' + theme.bg + ';">'
+      + '  <div class="kr-ambient-layer">' + particlesHtml + '</div>'
+      + '  <div class="kr-level-inner">'
+      + '    <div class="kr-hero-card" style="border-color:' + (theme.accent || z.color) + '55;">'
+      + '      <div>'
+      + '        <span class="kr-zone-chip" style="background:' + (theme.accent || z.color) + ';">' + esc(z.name) + ' &bull; LEVEL ' + lvl + (boss ? ' BOSS' : '') + '</span>'
+      + '        <h2 style="font-size:26px;font-weight:900;color:#fff;margin-top:10px;">' + esc((cfg && cfg.title) ? cfg.title : ('Level ' + lvl + ' • Mystery Realm')) + '</h2>'
+      + '        <p style="font-size:13px;color:#a1a1aa;margin-top:4px;">' + esc(theme.subtitle || '') + '</p>'
+      + '        <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#d4d4d8;margin-top:14px;"><span>Theme Bloom &amp; Stage Progress</span><span style="color:' + (theme.accent || z.color) + ';">' + pct + '% (' + doneList.length + '/10)</span></div>'
+      + '        <div class="kr-bloom-track"><div class="kr-bloom-fill" style="width:' + pct + '%;"></div></div>'
+      +          relicsHtml
+      + '      </div>'
+      +        mysteryCardHtml
+      + '    </div>'
+      +      claimBtn
+      +      emptyNote
+      + '    <div class="kr-stages-grid">' + stagesHtml + '</div>'
+      + '  </div>'
+      + '</div>';
+  }
+
+  // ===== 6. BUILT-IN STUDY ENGINE (ANKIDROID SRS + GRAMMAR + LISTENING/QUIZ) =====
+  window.gpKrStartStage = function (lvl, stageIdx) {
+    var cfg = window.GP_KR_LEVELS[lvl];
+    if (!cfg || !cfg.stages || !cfg.stages[stageIdx]) return;
+
+    krView = 'study';
+    activeLevelNum = lvl;
+    activeStageIdx = stageIdx;
+    activeStudyMode = 'anki';
+
+    var st = cfg.stages[stageIdx];
+    sessionQueue = (st.vocab || []).map(function (v, idx) {
+      return Object.assign({ id: 'lv' + lvl + '_s' + stageIdx + '_w' + idx }, v);
+    });
+    sessionIdx = 0;
+    cardFlipped = false;
+
+    renderStudyView();
+  };
+
+  window.gpKrSetStudyMode = function (mode) {
+    activeStudyMode = mode;
+    if (mode === 'quiz' || mode === 'listen') {
+      prepareQuiz(mode);
+    }
+    renderStudyView();
+  };
+
+  function renderStudyView() {
+    updateTopHUD();
+    var body = document.getElementById('kr-body');
+    var navR = document.getElementById('kr-nav-right');
+    if (navR) {
+      navR.innerHTML = '<button class="kr-back-btn" onclick="window.gpKrClickNode(' + activeLevelNum + ')">&larr; Back to Level ' + activeLevelNum + '</button>';
+    }
+    if (!body) return;
+
+    var cfg = window.GP_KR_LEVELS[activeLevelNum];
+    var st = cfg && cfg.stages ? cfg.stages[activeStageIdx] : null;
+    if (!st) return;
+
+    var pills = ''
+      + '<div class="kr-mode-pills">'
+      + '  <button class="kr-mode-pill' + (activeStudyMode === 'anki' ? ' active' : '') + '" onclick="window.gpKrSetStudyMode(\'anki\')">\uD83C\uDCCF Anki Flashcards</button>'
+      + '  <button class="kr-mode-pill' + (activeStudyMode === 'grammar' ? ' active' : '') + '" onclick="window.gpKrSetStudyMode(\'grammar\')">\uD83D\uDCD8 Grammar</button>'
+      + '  <button class="kr-mode-pill' + (activeStudyMode === 'quiz' ? ' active' : '') + '" onclick="window.gpKrSetStudyMode(\'quiz\')">\u26A1 Speed Quiz</button>'
+      + '  <button class="kr-mode-pill' + (activeStudyMode === 'listen' ? ' active' : '') + '" onclick="window.gpKrSetStudyMode(\'listen\')">\uD83C\uDFA7 Listening</button>'
+      + '</div>';
+
+    var contentHtml = '';
+    if (activeStudyMode === 'anki') contentHtml = buildAnkiHtml(false);
+    else if (activeStudyMode === 'grammar') contentHtml = buildGrammarHtml(st.grammar || []);
+    else contentHtml = buildQuizHtml(activeStudyMode === 'listen');
+
+    body.innerHTML = ''
+      + '<div class="kr-study-wrap">'
+      + '  <div style="text-align:center;">'
+      + '    <div style="font-size:11px;font-weight:900;letter-spacing:1.5px;color:#f472b6;text-transform:uppercase;">LEVEL ' + activeLevelNum + ' &bull; MISSION ' + (activeStageIdx + 1) + '</div>'
+      + '    <h2 style="font-size:22px;font-weight:900;color:#fff;margin-top:4px;">' + esc(st.title || ('Stage ' + (activeStageIdx + 1))) + '</h2>'
+      + '  </div>'
+      +    pills
+      +    contentHtml
+      + '</div>';
+  }
+
+  function buildAnkiHtml(isGlobalReview) {
+    if (!sessionQueue || sessionQueue.length === 0) {
+      return '<div class="kr-empty-banner"><p style="color:#a1a1aa;">No flashcards in this stage yet.</p></div>';
+    }
+    if (sessionIdx >= sessionQueue.length) {
+      if (isGlobalReview) {
+        return ''
+          + '<div class="kr-empty-banner" style="border-style:solid;border-color:#10b981;">'
+          + '  <div style="font-size:36px;margin-bottom:8px;">\uD83C\uDF89</div>'
+          + '  <h3 style="font-size:22px;font-weight:900;color:#34d399;">Daily Anki Review Complete!</h3>'
+          + '  <p style="font-size:13px;color:#a1a1aa;margin:8px 0 16px;">All due cards reviewed. Come back later for the next spaced repetition wave.</p>'
+          + '  <button class="kr-tab active" onclick="window.gpKrSwitchView(\'map\')">Back to Roadmap</button>'
+          + '</div>';
+      }
+      return ''
+        + '<div class="kr-empty-banner" style="border-style:solid;border-color:#10b981;">'
+        + '  <div style="font-size:36px;margin-bottom:8px;">\u2728</div>'
+        + '  <h3 style="font-size:22px;font-weight:900;color:#34d399;">Flashcards Done!</h3>'
+        + '  <p style="font-size:13px;color:#a1a1aa;margin:8px 0 18px;">Check the Grammar or pass the Speed Quiz to clear this Mission.</p>'
+        + '  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">'
+        + '    <button class="kr-tab active" onclick="window.gpKrSetStudyMode(\'quiz\')">Take Speed Quiz &rarr;</button>'
+        + '    <button class="kr-back-btn" onclick="window.gpKrMarkStageClear(' + activeLevelNum + ',' + activeStageIdx + ')">Mark Mission Cleared</button>'
+        + '  </div>'
+        + '</div>';
+    }
+
+    var card = sessionQueue[sessionIdx];
+    var backHtml = cardFlipped
+      ? '<div class="kr-anki-divider"></div>'
+        + '<div style="font-size:24px;font-weight:900;color:#f472b6;">' + esc(card.en || card.meaning || '') + '</div>'
+        + (card.bn ? '<div style="font-size:18px;font-weight:700;color:#fde047;margin-top:4px;">' + esc(card.bn) + '</div>' : '')
+        + (card.rom ? '<div style="font-size:12px;color:#a1a1aa;margin-top:4px;">[' + esc(card.rom) + ']</div>' : '')
+        + (card.ex ? '<div style="margin-top:14px;background:#09090b;border:1px solid #27272a;border-radius:12px;padding:10px 14px;width:100%;"><div style="font-size:15px;color:#fff;font-weight:700;">' + esc(card.ex) + '</div><div style="font-size:12px;color:#a1a1aa;margin-top:4px;">' + esc(card.exTrans || '') + '</div></div>' : '')
+      : '<div style="margin-top:26px;font-size:12px;color:#71717a;font-weight:700;">Tap card to flip &amp; reveal meaning</div>';
+
+    var ratingRow = cardFlipped
+      ? '<div class="kr-anki-btns">'
+        + '  <button class="kr-rate-btn kr-rate-again" onclick="window.gpKrRateAnki(0,' + (isGlobalReview ? 'true' : 'false') + ')">Again<small>Repeat now</small></button>'
+        + '  <button class="kr-rate-btn kr-rate-hard"  onclick="window.gpKrRateAnki(1,' + (isGlobalReview ? 'true' : 'false') + ')">Hard<small>12 hrs</small></button>'
+        + '  <button class="kr-rate-btn kr-rate-good"  onclick="window.gpKrRateAnki(2,' + (isGlobalReview ? 'true' : 'false') + ')">Good<small>2 days</small></button>'
+        + '  <button class="kr-rate-btn kr-rate-easy"  onclick="window.gpKrRateAnki(3,' + (isGlobalReview ? 'true' : 'false') + ')">Easy<small>5 days</small></button>'
+        + '</div>'
+      : '';
+
+    return ''
+      + '<div style="display:flex;justify-content:space-between;font-size:12px;color:#a1a1aa;font-weight:700;"><span>Card ' + (sessionIdx + 1) + ' of ' + sessionQueue.length + '</span><span>Anki SRS Mode</span></div>'
+      + '<div class="kr-anki-card" onclick="window.gpKrFlipCard(' + (isGlobalReview ? 'true' : 'false') + ')">'
+      + '  <div class="kr-korean-big">' + esc(card.ko) + '</div>'
+      + '  <button class="kr-tts-btn" onclick="window.gpKrSpeak(\'' + esc(card.ko) + '\', event)">\uD83D\uDD0A Listen</button>'
+      +    backHtml
+      + '</div>'
+      + ratingRow;
+  }
+
+  window.gpKrFlipCard = function (isGlobalReview) {
+    cardFlipped = !cardFlipped;
+    if (isGlobalReview) renderAnkiReviewHub(true);
+    else renderStudyView();
+  };
+
+  window.gpKrRateAnki = function (quality, isGlobalReview) {
+    var card = sessionQueue[sessionIdx];
+    if (!card) return;
+
+    var prev = progress.srs[card.id] || { intervalDays: 0, reps: 0 };
+    var nextDays = 1;
+    if (quality === 0) {
+      nextDays = 0;
+      sessionQueue.push(card); // Again -> show again in this same session
+    } else if (quality === 1) {
+      nextDays = 0.5;
+    } else if (quality === 2) {
+      nextDays = prev.intervalDays ? Math.min(30, Math.round(prev.intervalDays * 2)) : 2;
+    } else {
+      nextDays = prev.intervalDays ? Math.min(45, Math.round(prev.intervalDays * 2.8)) : 5;
+    }
+
+    progress.srs[card.id] = {
+      ko: card.ko,
+      en: card.en || card.meaning || '',
+      bn: card.bn || '',
+      rom: card.rom || '',
+      ex: card.ex || '',
+      exTrans: card.exTrans || '',
+      intervalDays: nextDays,
+      reps: (prev.reps || 0) + 1,
+      dueAt: Date.now() + Math.round(nextDays * 86400000)
+    };
+
+    touchStreak(quality === 0 ? 1 : 5);
+    sessionIdx++;
+    cardFlipped = false;
+
+    if (isGlobalReview) renderAnkiReviewHub(true);
+    else renderStudyView();
+  };
+
+  function buildGrammarHtml(gramList) {
+    if (!gramList || gramList.length === 0) {
+      return '<div class="kr-empty-banner"><p style="color:#a1a1aa;">No grammar notes in this mission yet.</p></div>';
+    }
+    return gramList.map(function (g) {
+      var exHtml = (g.examples || []).map(function (ex) {
+        return '<div style="background:#09090b;border:1px solid #27272a;border-radius:12px;padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;">'
+          + '<div><div style="font-size:15px;font-weight:800;color:#fff;">' + esc(ex.ko) + '</div><div style="font-size:12px;color:#a1a1aa;margin-top:2px;">' + esc(ex.trans) + '</div></div>'
+          + '<button class="kr-tts-btn" style="margin:0;" onclick="window.gpKrSpeak(\'' + esc(ex.ko) + '\', event)">\uD83D\uDD0A</button>'
+          + '</div>';
+      }).join('');
+
+      return '<div style="background:#18181b;border:1px solid #27272a;border-radius:18px;padding:18px;">'
+        + '  <div style="font-size:20px;font-weight:900;color:#67e8f9;">' + esc(g.pattern) + '</div>'
+        + '  <div style="font-size:13px;color:#e4e4e7;margin-top:6px;line-height:1.55;">' + esc(g.explain) + '</div>'
+        +    exHtml
+        + '</div>';
+    }).join('');
+  }
+
+  function prepareQuiz(mode) {
+    var cfg = window.GP_KR_LEVELS[activeLevelNum];
+    var st = cfg && cfg.stages ? cfg.stages[activeStageIdx] : null;
+    var vocab = (st && st.vocab) ? st.vocab : [];
+    quizPos = 0;
+    quizCorrect = 0;
+    quizLocked = false;
+    quizItems = vocab.slice().sort(function () { return Math.random() - 0.5; }).map(function (item) {
+      var distractors = vocab.filter(function (v) { return v.ko !== item.ko; })
+        .sort(function () { return Math.random() - 0.5; }).slice(0, 3);
+      var opts = [item].concat(distractors).sort(function () { return Math.random() - 0.5; });
+      return { target: item, opts: opts, listen: mode === 'listen' };
+    });
+  }
+
+  function buildQuizHtml(isListen) {
+    if (!quizItems || quizItems.length === 0) {
+      return '<div class="kr-empty-banner"><p style="color:#a1a1aa;">Need vocabulary in this stage to start quiz.</p></div>';
+    }
+    if (quizPos >= quizItems.length) {
+      var pct = Math.round((quizCorrect / quizItems.length) * 100);
+      var passed = pct >= 70;
+      return ''
+        + '<div class="kr-empty-banner" style="border-style:solid;border-color:' + (passed ? '#10b981' : '#f59e0b') + ';">'
+        + '  <div style="font-size:38px;">' + (passed ? '\uD83C\uDFC6' : '\uD83D\uDD25') + '</div>'
+        + '  <h3 style="font-size:24px;font-weight:900;color:#fff;margin:6px 0;">Score: ' + quizCorrect + ' / ' + quizItems.length + ' (' + pct + '%)</h3>'
+        + '  <p style="font-size:13px;color:#a1a1aa;margin-bottom:18px;">' + (passed ? 'Mission Passed! Lock in your progress.' : 'Score 70%+ to clear this mission. Try once more!') + '</p>'
+        + '  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">'
+        + (passed ? '<button class="kr-tab active" onclick="window.gpKrMarkStageClear(' + activeLevelNum + ',' + activeStageIdx + ')">Claim Mission Clear &rarr;</button>' : '')
+        + '    <button class="kr-back-btn" onclick="window.gpKrSetStudyMode(\'' + (isListen ? 'listen' : 'quiz') + '\')">Retry</button>'
+        + '  </div>'
+        + '</div>';
+    }
+
+    var q = quizItems[quizPos];
+    if (isListen) {
+      setTimeout(function () { window.gpKrSpeak(q.target.ko); }, 120);
+    }
+
+    var optsHtml = q.opts.map(function (o, i) {
+      var label = isListen ? (o.ko + ' — ' + (o.en || o.meaning || '')) : ((o.en || o.meaning || '') + (o.bn ? ' (' + o.bn + ')' : ''));
+      return '<button id="kr-qopt-' + i + '" class="kr-quiz-opt" onclick="window.gpKrAnswerQuiz(' + i + ')">' + esc(label) + '</button>';
+    }).join('');
+
+    return ''
+      + '<div style="display:flex;justify-content:space-between;font-size:12px;color:#a1a1aa;font-weight:700;"><span>Question ' + (quizPos + 1) + ' / ' + quizItems.length + '</span><span>Correct: ' + quizCorrect + '</span></div>'
+      + '<div class="kr-anki-card" style="min-height:190px;cursor:default;">'
+      + (isListen
+          ? '<div style="font-size:13px;color:#a1a1aa;margin-bottom:10px;">Listen &amp; pick the matching word</div><button class="kr-tab active" style="padding:14px 26px;font-size:16px;" onclick="window.gpKrSpeak(\'' + esc(q.target.ko) + '\')">\uD83D\uDD0A Play Audio Again</button>'
+          : '<div class="kr-korean-big">' + esc(q.target.ko) + '</div><button class="kr-tts-btn" onclick="window.gpKrSpeak(\'' + esc(q.target.ko) + '\')">\uD83D\uDD0A Listen</button>')
+      + '</div>'
+      + '<div style="display:flex;flex-direction:column;gap:9px;">' + optsHtml + '</div>';
+  }
+
+  window.gpKrAnswerQuiz = function (optIdx) {
+    if (quizLocked) return;
+    quizLocked = true;
+    var q = quizItems[quizPos];
+    var picked = q.opts[optIdx];
+    var isRight = picked && picked.ko === q.target.ko;
+
+    for (var i = 0; i < q.opts.length; i++) {
+      var b = document.getElementById('kr-qopt-' + i);
+      if (!b) continue;
+      if (q.opts[i].ko === q.target.ko) b.classList.add('ok');
+      else if (i === optIdx) b.classList.add('bad');
+    }
+    if (isRight) {
+      quizCorrect++;
+      touchStreak(10);
+    }
+    setTimeout(function () {
+      quizPos++;
+      quizLocked = false;
+      renderStudyView();
+    }, 850);
+  };
+
+  window.gpKrMarkStageClear = function (lvl, stageIdx) {
+    var k = String(lvl);
+    progress.stages_done[k] = progress.stages_done[k] || [];
+    if (progress.stages_done[k].indexOf(stageIdx) === -1) {
+      progress.stages_done[k].push(stageIdx);
+      touchStreak(40);
+    }
+    if (progress.stages_done[k].length >= 10 && (!progress.unlocked_cards || !progress.unlocked_cards[k])) {
+      window.gpKrClaimLevelCard(lvl);
+    } else {
+      renderLevelHub(lvl);
+    }
+  };
+
+  window.gpKrClaimLevelCard = function (lvl) {
+    var cfg = window.GP_KR_LEVELS[lvl] || {};
+    var reward = cfg.rewardCard || {
+      name: 'Level ' + lvl + ' Champion Card',
+      image: '',
+      rarity: isBossLevel(lvl) ? 'LEGENDARY BOSS' : 'COLLECTIBLE'
+    };
+
+    progress.unlocked_cards[String(lvl)] = {
+      name: reward.name,
+      image: reward.image || '',
+      rarity: reward.rarity || (isBossLevel(lvl) ? 'LEGENDARY BOSS' : 'COLLECTIBLE'),
+      unlockedAt: new Date().toISOString()
+    };
+    if ((progress.unlocked_level || 1) <= lvl && lvl < TOTAL_LEVELS) {
+      progress.unlocked_level = lvl + 1;
+    }
+    touchStreak(150);
+
+    openModal(''
+      + '<div style="font-size:11px;font-weight:900;letter-spacing:2.5px;color:#fbbf24;text-transform:uppercase;">\u2728 NEW CARD UNLOCKED! \u2728</div>'
+      + '<div class="kr-reveal-card">'
+      + (reward.image
+          ? '<img src="' + esc(reward.image) + '" alt="' + esc(reward.name) + '" />'
+          : '<div style="height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;color:#fbbf24;">\u2605</div>')
+      + '  <div class="kr-vcard-overlay">'
+      + '    <div style="font-size:10px;font-weight:900;color:#fbbf24;">LEVEL ' + lvl + ' &bull; ' + esc(reward.rarity) + '</div>'
+      + '    <div style="font-size:18px;font-weight:900;color:#fff;">' + esc(reward.name) + '</div>'
+      + '  </div>'
+      + '</div>'
+      + '<p style="font-size:13px;color:#d4d4d8;margin-bottom:16px;">Added to your Card Vault! Level ' + Math.min(TOTAL_LEVELS, lvl + 1) + ' is now unlocked on the Roadmap.</p>'
+      + '<button class="kr-tab active" style="padding:11px 28px;font-size:14px;" onclick="window.gpKrCloseModal(); window.gpKrSwitchView(\'map\');">Continue Journey &rarr;</button>'
+    );
+  };
+
+  // ===== 7. RENDER: 50-CARD MYSTERY VAULT (ZERO SPOILERS) =====
+  function renderCardVault() {
+    krView = 'vault';
+    updateTopHUD();
+    var body = document.getElementById('kr-body');
+    var navR = document.getElementById('kr-nav-right');
+    if (navR) navR.innerHTML = '';
+    if (!body) return;
+
+    var unlockedCount = countUnlockedCards();
+    var cardsHtml = '';
+    for (var lvl = 1; lvl <= TOTAL_LEVELS; lvl++) {
+      var boss = isBossLevel(lvl);
+      var z = getZoneForLevel(lvl);
+      var c = progress.unlocked_cards && progress.unlocked_cards[String(lvl)];
+      if (c) {
+        cardsHtml += ''
+          + '<div class="kr-vcard unlocked' + (boss ? ' boss-slot' : '') + '" onclick="window.gpKrInspectCard(' + lvl + ')">'
+          + (c.image ? '<img src="' + esc(c.image) + '" alt="' + esc(c.name) + '" />' : '<div style="font-size:36px;color:#fbbf24;">\u2605</div>')
+          + '  <div class="kr-vcard-overlay">'
+          + '    <div style="font-size:9px;font-weight:900;color:' + z.color + ';">LV ' + lvl + (boss ? ' BOSS' : '') + '</div>'
+          + '    <div style="font-size:13px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(c.name) + '</div>'
+          + '  </div>'
+          + '</div>';
+      } else {
+        cardsHtml += ''
+          + '<div class="kr-vcard' + (boss ? ' boss-slot' : '') + '">'
+          + '  <div style="font-size:28px;font-weight:900;color:' + (boss ? '#fbbf24' : '#3f3f46') + ';">' + (boss ? '\uD83D\uDC51' : '?') + '</div>'
+          + '  <div style="font-size:11px;font-weight:900;color:' + (boss ? '#fbbf24' : '#71717a') + ';margin-top:8px;">#' + (lvl < 10 ? '0' : '') + lvl + '</div>'
+          + '  <div style="font-size:10px;color:#52525b;font-weight:700;margin-top:3px;">' + (boss ? z.bossLabel : 'Locked Mystery') + '</div>'
+          + '</div>';
+      }
+    }
+
+    body.innerHTML = ''
+      + '<div class="kr-vault-wrap">'
+      + '  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;">'
+      + '    <div>'
+      + '      <h2 style="font-size:24px;font-weight:900;color:#fff;">Celebrity Card Vault</h2>'
+      + '      <p style="font-size:13px;color:#a1a1aa;margin-top:3px;">All 50 cards stay hidden until you conquer each level. Zero spoilers.</p>'
+      + '    </div>'
+      + '    <div class="kr-pill" style="font-size:13px;padding:7px 14px;">Unlocked: <strong style="color:#f472b6;">' + unlockedCount + ' / 50</strong></div>'
+      + '  </div>'
+      + '  <div class="kr-vault-grid">' + cardsHtml + '</div>'
+      + '</div>';
+  }
+
+  window.gpKrInspectCard = function (lvl) {
+    var c = progress.unlocked_cards && progress.unlocked_cards[String(lvl)];
+    if (!c) return;
+    openModal(''
+      + '<div style="font-size:11px;font-weight:900;letter-spacing:2px;color:#f472b6;text-transform:uppercase;">LEVEL ' + lvl + ' &bull; ' + esc(c.rarity || 'COLLECTIBLE') + '</div>'
+      + '<div class="kr-reveal-card">'
+      + (c.image ? '<img src="' + esc(c.image) + '" alt="' + esc(c.name) + '" />' : '<div style="height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;color:#fbbf24;">\u2605</div>')
+      + '  <div class="kr-vcard-overlay"><div style="font-size:18px;font-weight:900;color:#fff;">' + esc(c.name) + '</div></div>'
+      + '</div>'
+      + '<button class="kr-back-btn" onclick="window.gpKrCloseModal()">Close</button>'
+    );
+  };
+
+  // ===== 8. RENDER: DAILY ANKI REVIEW HUB =====
+  function renderAnkiReviewHub(keepQueue) {
+    krView = 'review';
+    updateTopHUD();
+    var body = document.getElementById('kr-body');
+    var navR = document.getElementById('kr-nav-right');
+    if (navR) navR.innerHTML = '';
+    if (!body) return;
+
+    if (!keepQueue) {
+      sessionQueue = getDueSrsCards();
+      sessionIdx = 0;
+      cardFlipped = false;
+    }
+
+    if (sessionQueue.length === 0) {
+      body.innerHTML = ''
+        + '<div class="kr-study-wrap">'
+        + '  <div class="kr-empty-banner">'
+        + '    <div style="font-size:38px;margin-bottom:8px;">\uD83E\uDDE0</div>'
+        + '    <h3 style="font-size:20px;font-weight:900;color:#fff;">Anki Review Queue Empty</h3>'
+        + '    <p style="font-size:13px;color:#a1a1aa;margin:8px 0 18px;line-height:1.6;">'
+        + '      যে শব্দগুলো তুমি লেভেলের ভেতরে পড়বে, সেগুলো এখানে অটোমেটিক Spaced Repetition রিভিউয়ের জন্য জমা হবে যাতে কখনো ভুলে না যাও।'
+        + '    </p>'
+        + '    <button class="kr-tab active" onclick="window.gpKrSwitchView(\'map\')">Go to Roadmap</button>'
+        + '  </div>'
+        + '</div>';
+      return;
+    }
+
+    body.innerHTML = '<div class="kr-study-wrap">' + buildAnkiHtml(true) + '</div>';
+  }
+
+  // ===== 9. MODAL & OPEN/CLOSE CONTROLS =====
+  function openModal(html) {
+    var m = document.getElementById('kr-modal');
+    var b = document.getElementById('kr-modal-box');
+    if (b) b.innerHTML = html;
+    if (m) m.classList.add('open');
+  }
+
+  window.gpKrCloseModal = function () {
+    var m = document.getElementById('kr-modal');
+    if (m) m.classList.remove('open');
+  };
+
+  window.gpKrSwitchView = function (view) {
+    if (view === 'map') renderRoadmap();
+    else if (view === 'vault') renderCardVault();
+    else if (view === 'review') renderAnkiReviewHub(false);
+  };
+
+  window.gpOpenKorean = function () {
+    krActive = true;
+    progress = loadLocalProgress();
+    var shell = document.getElementById('kr-shell');
+    if (shell) shell.classList.add('active');
+    renderRoadmap();
+
+    if (!cloudLoaded) {
+      loadCloudProgress().then(function () {
+        if (krActive && krView === 'map') renderRoadmap();
+        updateTopHUD();
+      });
+    }
+  };
+
+  window.gpCloseKorean = function () {
+    krActive = false;
+    window.gpKrCloseModal();
+    var shell = document.getElementById('kr-shell');
+    if (shell) shell.classList.remove('active');
+  };
+
+  // Close Korean Quest cleanly on logout
+  var prevLogout = window.gpLogout;
+  window.gpLogout = function () {
+    window.gpCloseKorean();
+    cloudLoaded = false;
+    if (typeof prevLogout === 'function') prevLogout();
+  };
+
+  mountKoreanUI();
+})();
