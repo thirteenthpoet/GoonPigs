@@ -1,5 +1,5 @@
 // ============================================================================
-//  GOONPIGS HOME HUB, TELEGRAM DM & ISRAEL EVENT BANNER SHOP (telegram.js v3.0)
+//  GOONPIGS HOME HUB, TELEGRAM DM, NOTIFICATIONS & LINK EMBEDS (telegram.js v3.1)
 //  - 1-on-1 Telegram Private DMs by @username (text, photos, videos)
 //  - Full 120-Emoji Reaction Picker + Specific Message Reply & Highlight
 //  - Fixed Sticky Partner Profile Header (clickable -> full Banner Profile)
@@ -114,6 +114,16 @@
   // Profile & Shop modal state
   var viewingProfileEmail = '';
   var handlingPopState = false;
+
+  // Notification & Service Worker state
+  var swRegistration = null;
+  var dmBootstrapped = false;
+  var knownDmIds = {};
+  var toastTimer = null;
+  var notifAudioCtx = null;
+
+  // Link Preview & FxTwitter Embed cache
+  var linkPreviewCache = {}; // url -> { status: 'loading'|'done'|'none', html: '' }
 
   function getBannerById(id) {
     if (!id) return null;
@@ -482,16 +492,52 @@
     '.tg-primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }',
     '.tg-lb-img { max-width: 94vw; max-height: 82dvh; border-radius: 14px; object-fit: contain; box-shadow: 0 20px 60px rgba(0,0,0,0.85); }',
 
-    /* Telegram/Discord-Style User Profile Sheet */
-    '.tg-uprof-card { background: #141d26; border: 1px solid #2b3b4c; border-radius: 24px; max-width: 460px; width: 100%; overflow: hidden; box-shadow: 0 28px 75px rgba(0,0,0,0.88); max-height: 92dvh; display: flex; flex-direction: column; }',
-    '.tg-uprof-banner { position: relative; height: 158px; background: linear-gradient(135deg, #0b1a36, #1e3a8a, #312e81); overflow: hidden; flex-shrink: 0; }',
+    /* Telegram/Discord-Style User Profile Sheet (Avatar 100% Unclipped!) */
+    '.tg-uprof-card { background: #141d26; border: 1px solid #2b3b4c; border-radius: 24px; max-width: 460px; width: 100%; overflow-y: auto; overflow-x: hidden; box-shadow: 0 28px 75px rgba(0,0,0,0.88); max-height: 92dvh; display: block; }',
+    '.tg-uprof-banner { position: relative; z-index: 1; height: 162px; background: linear-gradient(135deg, #0b1a36, #1e3a8a, #312e81); overflow: hidden; border-radius: 23px 23px 0 0; }',
     '.tg-uprof-banner img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }',
-    '.tg-uprof-banner-fade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(20,29,38,0.12) 55%, rgba(20,29,38,0.96) 100%); }',
+    '.tg-uprof-banner-fade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0.22) 0%, rgba(20,29,38,0.08) 55%, rgba(20,29,38,0.92) 100%); }',
     '.tg-uprof-close { position: absolute; top: 12px; right: 12px; z-index: 6; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.62); color: #fff; font-size: 16px; font-weight: 900; cursor: pointer; }',
     '.tg-uprof-event-pill { position: absolute; top: 12px; left: 12px; z-index: 6; padding: 4px 10px; border-radius: 999px; background: rgba(9,16,32,0.78); border: 1px solid rgba(147,197,253,0.6); color: #e0f2fe; font-size: 10px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; }',
-    '.tg-uprof-body { padding: 0 22px 22px; overflow-y: auto; }',
-    '.tg-uprof-av-row { display: flex; align-items: flex-end; justify-content: space-between; margin-top: -44px; position: relative; z-index: 5; margin-bottom: 12px; }',
-    '.tg-uprof-av { width: 88px; height: 88px; border-radius: 50%; border: 4px solid #141d26; overflow: hidden; background: linear-gradient(135deg, #2aabee, #9333ea); display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,0.55); cursor: pointer; }',
+    '.tg-uprof-body { position: relative; z-index: 8; padding: 0 22px 22px; overflow: visible; }',
+    '.tg-uprof-av-row { display: flex; align-items: flex-end; justify-content: space-between; margin-top: -44px; position: relative; z-index: 12; margin-bottom: 12px; }',
+    '.tg-uprof-av { width: 88px; height: 88px; flex-shrink: 0; position: relative; z-index: 14; border-radius: 50%; border: 4px solid #141d26; overflow: hidden; background: linear-gradient(135deg, #2aabee, #9333ea); display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; color: #fff; box-shadow: 0 10px 26px rgba(0,0,0,0.65); cursor: pointer; }',
+
+    /* ===================== IN-APP NOTIFICATION TOAST & BUTTON ===================== */
+    '.gp-glass-btn.notif-on { border-color: rgba(52,211,153,0.55); color: #6ee7b7; }',
+    '.tg-icon-btn.notif-on { border: 1px solid rgba(52,211,153,0.5); color: #6ee7b7; }',
+    '@keyframes tgToastSlide { from { opacity: 0; transform: translate(-50%, -22px); } to { opacity: 1; transform: translate(-50%, 0); } }',
+    '#tg-notif-toast { display: none; position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 290; max-width: 390px; width: calc(100% - 28px); background: rgba(18, 28, 40, 0.96); border: 1px solid rgba(56,189,248,0.6); border-radius: 18px; padding: 11px 14px; box-shadow: 0 16px 48px rgba(0,0,0,0.78), 0 0 22px rgba(42,171,238,0.3); backdrop-filter: blur(14px); cursor: pointer; align-items: center; gap: 11px; color: #fff; font-family: "Plus Jakarta Sans", "Noto Sans Bengali", sans-serif; }',
+    '#tg-notif-toast.show { display: flex; animation: tgToastSlide 0.24s ease-out forwards; }',
+
+    /* ===================== CLICKABLE LINKS & RICH EMBEDS (X/FXTWITTER/YT/OG) ===================== */
+    '.tg-link { color: #7dd3fc; text-decoration: underline; word-break: break-all; }',
+    '.tg-link:hover { color: #bae6fd; }',
+    '.tg-embed-slot { margin-top: 7px; max-width: 360px; width: 100%; }',
+    '.tg-embed-loading { font-size: 11px; color: rgba(255,255,255,0.6); padding: 6px 10px; border-left: 3px solid #38bdf8; background: rgba(0,0,0,0.22); border-radius: 8px; }',
+    '.tg-embed-card { border-left: 3px solid #1d9bf0; background: rgba(9, 15, 24, 0.74); border-radius: 11px; overflow: hidden; border-top: 1px solid rgba(255,255,255,0.08); border-right: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; }',
+    '.tg-embed-card.yt { border-left-color: #ef4444; }',
+    '.tg-embed-card.og { border-left-color: #38bdf8; }',
+    '.tg-embed-inner { padding: 9px 11px; }',
+    '.tg-embed-author { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; text-decoration: none; color: inherit; }',
+    '.tg-embed-av { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #1e293b; flex-shrink: 0; }',
+    '.tg-embed-aname { font-size: 12px; font-weight: 800; color: #fff; line-height: 1.2; }',
+    '.tg-embed-ahandle { font-size: 11px; color: #7dd3fc; line-height: 1.2; }',
+    '.tg-embed-text { font-size: 13px; line-height: 1.45; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; margin-bottom: 7px; }',
+    '.tg-embed-photos { display: grid; gap: 4px; margin-top: 4px; }',
+    '.tg-embed-photos.multi { grid-template-columns: 1fr 1fr; }',
+    '.tg-embed-img { width: 100%; max-height: 360px; object-fit: cover; border-radius: 8px; display: block; cursor: zoom-in; background: #020617; }',
+    '.tg-embed-photos.multi .tg-embed-img { height: 155px; }',
+    '.tg-embed-vid { width: 100%; max-height: 380px; border-radius: 8px; display: block; background: #000; margin-top: 4px; }',
+    '.tg-embed-quote { margin-top: 7px; padding: 7px 9px; border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); font-size: 12px; color: #cbd5e1; }',
+    '.tg-embed-stats { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 11px; color: #94a3b8; }',
+    '.tg-embed-stats a { color: #7dd3fc; text-decoration: none; font-weight: 700; }',
+    '.tg-yt-thumb-wrap { position: relative; cursor: pointer; overflow: hidden; border-radius: 8px; margin-top: 6px; background: #000; }',
+    '.tg-yt-thumb-wrap img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }',
+    '.tg-yt-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 54px; height: 38px; border-radius: 10px; background: rgba(239,68,68,0.94); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 20px rgba(0,0,0,0.6); }',
+    '.tg-yt-iframe { width: 100%; aspect-ratio: 16/9; border: none; border-radius: 8px; display: block; margin-top: 6px; background: #000; }',
+    '.tg-og-link { display: block; text-decoration: none; color: inherit; }',
+    '.tg-og-img { width: 100%; max-height: 200px; object-fit: cover; display: block; background: #020617; }',
     '.tg-uprof-av img { width: 100%; height: 100%; object-fit: cover; display: block; }',
     '.tg-uprof-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; }',
     '.tg-ustat { background: #0e1621; border: 1px solid #242f3d; border-radius: 14px; padding: 10px 6px; text-align: center; }',
@@ -689,6 +735,7 @@
         + '    </div>'
         + '  </div>'
         + '  <div class="gp-home-top-actions">'
+        + '    <button id="gp-notif-btn" class="gp-glass-btn" title="Enable Notifications" onclick="window.gpToggleNotifPermission()">\uD83D\uDD14 Alerts</button>'
         + '    <button class="gp-glass-btn diamond" onclick="window.gpOpenBannerShop()">\uD83D\uDC8E <span id="gp-home-diamonds">0</span> &bull; Israel Event</button>'
         + '    <button class="gp-glass-btn" onclick="window.gpOpenUserProfile(null)">\uD83D\uDC64 Profile</button>'
         + '    <button id="gp-clean-bg-btn" class="gp-glass-btn" title="Toggle Clean Wallpaper" onclick="window.gpToggleCleanBg()">\uD83D\uDC41\uFE0F</button>'
@@ -747,7 +794,10 @@
         + '      <button class="tg-icon-btn" onclick="window.gpCloseTelegram()">\u2190 Home</button>'
         + '      <span style="font-size:16px;font-weight:900;color:#fff;">Messages</span>'
         + '    </div>'
-        + '    <button class="tg-icon-btn shop" onclick="window.gpOpenBannerShop()">\uD83D\uDC8E <span id="tg-side-diamonds">0</span> Shop</button>'
+        + '    <div style="display:flex;align-items:center;gap:6px;">'
+        + '      <button id="tg-notif-btn" class="tg-icon-btn" title="Enable Notifications" onclick="window.gpToggleNotifPermission()">\uD83D\uDD14</button>'
+        + '      <button class="tg-icon-btn shop" onclick="window.gpOpenBannerShop()">\uD83D\uDC8E <span id="tg-side-diamonds">0</span> Shop</button>'
+        + '    </div>'
         + '  </div>'
         + '  <div class="tg-my-handle">'
         + '    <div style="font-size:12px;color:#8b9bb0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Your ID: <strong id="tg-my-uname-lbl" style="color:#38bdf8;">not set</strong></div>'
@@ -894,6 +944,492 @@
         + '</div>';
       document.body.appendChild(lb);
     }
+
+    // J. Floating In-App Notification Toast (#tg-notif-toast)
+    if (!document.getElementById('tg-notif-toast')) {
+      var toast = document.createElement('div');
+      toast.id = 'tg-notif-toast';
+      document.body.appendChild(toast);
+    }
+  }
+
+  // ===== 6B. BROWSER & PHONE NOTIFICATION ENGINE (CHROME + SW + SOUND + TOAST) =====
+  function registerNotificationSW() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        swRegistration = reg;
+      }).catch(function () {});
+
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        if (ev.data && ev.data.type === 'GP_OPEN_CHAT') {
+          var sEm = ev.data.senderEmail || '';
+          window.gpOpenTelegram();
+          if (sEm) window.gpTgSelectChat(sEm);
+        }
+      });
+    } catch (e) {}
+  }
+
+  function updateNotifButtons() {
+    var b1 = document.getElementById('gp-notif-btn');
+    var b2 = document.getElementById('tg-notif-btn');
+    var supported = ('Notification' in window);
+    var perm = supported ? Notification.permission : 'unsupported';
+
+    if (b1) {
+      b1.classList.toggle('notif-on', perm === 'granted');
+      if (!supported) b1.textContent = '\uD83D\uDD15 N/A';
+      else if (perm === 'granted') b1.textContent = '\uD83D\uDD14 On';
+      else if (perm === 'denied') b1.textContent = '\uD83D\uDD15 Blocked';
+      else b1.textContent = '\uD83D\uDD14 Enable';
+    }
+    if (b2) {
+      b2.classList.toggle('notif-on', perm === 'granted');
+      if (!supported) b2.textContent = '\uD83D\uDD15';
+      else if (perm === 'granted') b2.textContent = '\uD83D\uDD14';
+      else if (perm === 'denied') b2.textContent = '\uD83D\uDD15';
+      else b2.textContent = '\uD83D\uDD14 On?';
+    }
+  }
+
+  function playNotifChime() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!notifAudioCtx) notifAudioCtx = new AC();
+      if (notifAudioCtx.state === 'suspended') notifAudioCtx.resume();
+      var now = notifAudioCtx.currentTime;
+      var notes = [660, 880];
+      for (var i = 0; i < notes.length; i++) {
+        var osc = notifAudioCtx.createOscillator();
+        var g = notifAudioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(notes[i], now + i * 0.09);
+        g.gain.setValueAtTime(0.08, now + i * 0.09);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.18);
+        osc.connect(g);
+        g.connect(notifAudioCtx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.2);
+      }
+    } catch (e) {}
+  }
+
+  function showInAppToast(senderEmail, senderName, avatarUrl, bodyText) {
+    var toast = document.getElementById('tg-notif-toast');
+    if (!toast) return;
+    var avHtml = avatarUrl
+      ? '<img src="' + esc(avatarUrl) + '" alt="" onerror="this.remove();" />'
+      : esc(initials(senderName));
+
+    toast.innerHTML = ''
+      + '<div class="tg-av" style="width:40px;height:40px;font-size:14px;">' + avHtml + '</div>'
+      + '<div style="flex:1;min-width:0;">'
+      + '  <div style="font-size:13px;font-weight:900;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(senderName) + '</div>'
+      + '  <div style="font-size:12px;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;">' + esc(bodyText) + '</div>'
+      + '</div>'
+      + '<span style="font-size:11px;font-weight:800;color:#38bdf8;flex-shrink:0;">OPEN</span>';
+
+    toast.onclick = function () {
+      toast.classList.remove('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      window.gpOpenTelegram();
+      if (senderEmail) window.gpTgSelectChat(senderEmail);
+    };
+
+    toast.classList.remove('show');
+    void toast.offsetWidth;
+    toast.classList.add('show');
+
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toast.classList.remove('show');
+    }, 5200);
+  }
+
+  function sendOsNotification(title, body, iconUrl, senderEmail) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    var opts = {
+      body: body,
+      icon: iconUrl || MOBILE_BG,
+      badge: MOBILE_BG,
+      tag: 'gp-dm-' + (senderEmail || 'msg'),
+      renotify: true,
+      data: { senderEmail: senderEmail || '', url: window.location.href }
+    };
+
+    function fallbackDirect() {
+      try {
+        var n = new Notification(title, opts);
+        n.onclick = function () {
+          window.focus();
+          window.gpOpenTelegram();
+          if (senderEmail) window.gpTgSelectChat(senderEmail);
+        };
+      } catch (e) {}
+    }
+
+    if (swRegistration && typeof swRegistration.showNotification === 'function') {
+      swRegistration.showNotification(title, opts).catch(fallbackDirect);
+      return;
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then(function (reg) {
+        swRegistration = reg;
+        return reg.showNotification(title, opts);
+      }).catch(fallbackDirect);
+    } else {
+      fallbackDirect();
+    }
+  }
+
+  window.gpToggleNotifPermission = function () {
+    if (!('Notification' in window)) {
+      alert('এই ব্রাউজারে নোটিফিকেশন সাপোর্ট করে না। Chrome বা Android Chrome ব্যবহার করো।');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      alert('ব্রাউজার সেটিংস থেকে নোটিফিকেশন ব্লক করা আছে। Chrome-এর অ্যাড্রেস বারের বাম দিকের আইকনে ক্লিক করে Notifications -> Allow করে দাও।');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      playNotifChime();
+      sendOsNotification('GoonPigs Notifications Active', 'কেউ মেসেজ দিলেই সাথে সাথে নোটিফিকেশন পাবে!', myAvatar(), '');
+      showInAppToast('', 'Notifications On \uD83D\uDD14', myAvatar(), 'নতুন মেসেজ আসলেই সাথে সাথে অ্যালার্ট পাবে!');
+      return;
+    }
+    Notification.requestPermission().then(function (perm) {
+      updateNotifButtons();
+      if (perm === 'granted') {
+        playNotifChime();
+        sendOsNotification('GoonPigs Alerts Enabled!', 'এখন থেকে নতুন মেসেজ আসলেই নোটিফিকেশন পাবে।', myAvatar(), '');
+      }
+    });
+  };
+
+  function handleIncomingNotifications(rows) {
+    var me = myEmail();
+    if (!dmBootstrapped) {
+      for (var i = 0; i < rows.length; i++) knownDmIds[rows[i].id] = true;
+      dmBootstrapped = true;
+      return;
+    }
+
+    var newestIncoming = [];
+    for (var j = 0; j < rows.length; j++) {
+      var m = rows[j];
+      if (!knownDmIds[m.id]) {
+        knownDmIds[m.id] = true;
+        var sEm = (m.sender_email || '').toLowerCase();
+        var rEm = (m.receiver_email || '').toLowerCase();
+        if (rEm === me && sEm !== me && !m.is_read) {
+          newestIncoming.push(m);
+        }
+      }
+    }
+
+    if (newestIncoming.length === 0) return;
+
+    var latest = newestIncoming[newestIncoming.length - 1];
+    var senderEm = (latest.sender_email || '').toLowerCase();
+    var isViewingThisChat = tgActive && activePartnerEmail === senderEm && !document.hidden;
+    if (isViewingThisChat) return;
+
+    var p = getPartnerInfo(senderEm);
+    var previewText = latest.msg_type === 'diamond_award'
+      ? ('\uD83D\uDC8E ' + (latest.content || '+10 Diamonds!'))
+      : msgSnippet(latest);
+
+    playNotifChime();
+    if (!document.hidden) {
+      showInAppToast(senderEm, p.name, p.avatar, previewText);
+    }
+    sendOsNotification(p.name + (p.username ? ' (@' + p.username + ')' : ''), previewText, p.avatar, senderEm);
+  }
+
+  // ===== 6C. LINK AUTO-LINKIFY & RICH EMBED EXPANDER (X / FXTWITTER / YT / MEDIA / OG) =====
+  var URL_REGEX = /https?:\/\/[^\s<>"'`]+/gi;
+
+  function trimUrlTrail(u) {
+    return String(u || '').replace(/[),.;!?]+$/, '');
+  }
+
+  function linkifyText(text) {
+    var raw = String(text || '');
+    if (!raw) return '';
+    var out = '';
+    var lastIdx = 0;
+    URL_REGEX.lastIndex = 0;
+    var match;
+    while ((match = URL_REGEX.exec(raw)) !== null) {
+      var start = match.index;
+      var matched = match[0];
+      var clean = trimUrlTrail(matched);
+      var trail = matched.slice(clean.length);
+      out += esc(raw.slice(lastIdx, start));
+      out += '<a class="tg-link" href="' + esc(clean) + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' + esc(clean) + '</a>';
+      out += esc(trail);
+      lastIdx = start + matched.length;
+    }
+    out += esc(raw.slice(lastIdx));
+    return out;
+  }
+
+  function extractFirstUrl(text) {
+    if (!text) return '';
+    URL_REGEX.lastIndex = 0;
+    var m = URL_REGEX.exec(text);
+    return m ? trimUrlTrail(m[0]) : '';
+  }
+
+  function parseTweetUrl(url) {
+    var m = String(url || '').match(/^https?:\/\/(?:www\.|mobile\.)?(?:x\.com|twitter\.com|fxtwitter\.com|fixupx\.com|vxtwitter\.com|fixvx\.com|twittpr\.com|girlcockx\.com)\/([A-Za-z0-9_]+)\/status\/(\d+)/i);
+    if (m) return { user: m[1], id: m[2] };
+    var m2 = String(url || '').match(/^https?:\/\/(?:www\.|mobile\.)?(?:x\.com|twitter\.com|fxtwitter\.com|fixupx\.com|vxtwitter\.com|fixvx\.com)\/i\/web\/status\/(\d+)/i);
+    if (m2) return { user: 'i', id: m2[1] };
+    return null;
+  }
+
+  function parseYouTubeId(url) {
+    var m = String(url || '').match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+    return m ? m[1] : '';
+  }
+
+  function fmtNum(n) {
+    n = Number(n || 0);
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+    if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+    return String(n);
+  }
+
+  function buildTweetEmbedHtml(tweet, origUrl) {
+    var author = tweet.author || {};
+    var aName = author.name || tweet.user_name || 'X User';
+    var aHandle = author.screen_name || tweet.user_screen_name || '';
+    var aAv = author.avatar_url || tweet.user_profile_image_url || '';
+    var txt = tweet.text || '';
+    var tweetLink = tweet.url || origUrl;
+
+    var photos = [];
+    var videos = [];
+    if (tweet.media) {
+      if (Array.isArray(tweet.media.photos)) {
+        for (var i = 0; i < tweet.media.photos.length; i++) {
+          if (tweet.media.photos[i] && tweet.media.photos[i].url) photos.push(tweet.media.photos[i].url);
+        }
+      }
+      if (Array.isArray(tweet.media.videos)) {
+        for (var j = 0; j < tweet.media.videos.length; j++) {
+          if (tweet.media.videos[j] && tweet.media.videos[j].url) videos.push(tweet.media.videos[j]);
+        }
+      }
+    }
+    if (photos.length === 0 && videos.length === 0 && Array.isArray(tweet.media_extended)) {
+      for (var k = 0; k < tweet.media_extended.length; k++) {
+        var meItem = tweet.media_extended[k];
+        if (!meItem || !meItem.url) continue;
+        if (meItem.type === 'video' || meItem.type === 'gif') {
+          videos.push({ url: meItem.url, thumbnail_url: meItem.thumbnail_url || '' });
+        } else {
+          photos.push(meItem.url);
+        }
+      }
+    }
+
+    var mediaHtml = '';
+    if (videos.length > 0) {
+      for (var v = 0; v < videos.length; v++) {
+        var vid = videos[v];
+        mediaHtml += '<video class="tg-embed-vid" src="' + esc(vid.url) + '"'
+          + (vid.thumbnail_url ? (' poster="' + esc(vid.thumbnail_url) + '"') : '')
+          + ' controls playsinline preload="metadata" onclick="event.stopPropagation()"></video>';
+      }
+    }
+    if (photos.length > 0) {
+      mediaHtml += '<div class="tg-embed-photos' + (photos.length > 1 ? ' multi' : '') + '">'
+        + photos.slice(0, 4).map(function (pu) {
+            return '<img class="tg-embed-img" src="' + esc(pu) + '" alt="Media" loading="lazy" onclick="event.stopPropagation(); window.gpTgOpenLightbox(\'' + esc(pu) + '\')" />';
+          }).join('')
+        + '</div>';
+    }
+
+    var quoteHtml = '';
+    if (tweet.quote && (tweet.quote.text || (tweet.quote.author && tweet.quote.author.name))) {
+      var qAuth = tweet.quote.author || {};
+      quoteHtml = '<div class="tg-embed-quote">'
+        + '<div style="font-weight:800;color:#7dd3fc;margin-bottom:3px;">' + esc(qAuth.name || '') + (qAuth.screen_name ? (' @' + esc(qAuth.screen_name)) : '') + '</div>'
+        + '<div>' + esc((tweet.quote.text || '').slice(0, 220)) + '</div>'
+        + '</div>';
+    }
+
+    var likes = tweet.likes || 0;
+    var rts = tweet.retweets || 0;
+    var views = tweet.views || 0;
+    var statsLeft = '\u2764\uFE0F ' + fmtNum(likes) + ' &bull; \uD83D\uDD01 ' + fmtNum(rts) + (views ? (' &bull; \uD83D\uDC41\uFE0F ' + fmtNum(views)) : '');
+
+    return ''
+      + '<div class="tg-embed-card" onclick="event.stopPropagation()">'
+      + '  <div class="tg-embed-inner">'
+      + '    <a class="tg-embed-author" href="' + esc(tweetLink) + '" target="_blank" rel="noopener noreferrer">'
+      + (aAv ? '<img class="tg-embed-av" src="' + esc(aAv) + '" alt="" onerror="this.remove();" />' : '')
+      + '      <div style="min-width:0;">'
+      + '        <div class="tg-embed-aname">' + esc(aName) + '</div>'
+      + (aHandle ? '<div class="tg-embed-ahandle">@' + esc(aHandle) + '</div>' : '')
+      + '      </div>'
+      + '    </a>'
+      + (txt ? '<div class="tg-embed-text">' + linkifyText(txt) + '</div>' : '')
+      +      mediaHtml
+      +      quoteHtml
+      + '    <div class="tg-embed-stats">'
+      + '      <span>' + statsLeft + '</span>'
+      + '      <a href="' + esc(tweetLink) + '" target="_blank" rel="noopener noreferrer">Open on X \u2197</a>'
+      + '    </div>'
+      + '  </div>'
+      + '</div>';
+  }
+
+  window.gpTgPlayYouTube = function (wrapEl, ytId, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    if (!wrapEl || !ytId) return;
+    wrapEl.outerHTML = '<iframe class="tg-yt-iframe" src="https://www.youtube.com/embed/' + esc(ytId) + '?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+  };
+
+  function populatePreviewSlots(url, html) {
+    var slots = document.querySelectorAll('.tg-embed-slot');
+    for (var i = 0; i < slots.length; i++) {
+      if (slots[i].getAttribute('data-url') === url) {
+        if (html) {
+          slots[i].innerHTML = html;
+        } else {
+          slots[i].remove();
+        }
+      }
+    }
+  }
+
+  function resolveLinkPreview(url) {
+    if (!url) return;
+    if (linkPreviewCache[url]) {
+      if (linkPreviewCache[url].status !== 'loading') {
+        populatePreviewSlots(url, linkPreviewCache[url].html);
+      }
+      return;
+    }
+
+    linkPreviewCache[url] = { status: 'loading', html: '' };
+
+    function finish(html) {
+      linkPreviewCache[url] = { status: html ? 'done' : 'none', html: html || '' };
+      populatePreviewSlots(url, html || '');
+    }
+
+    // 1. Direct Image / GIF URL
+    if (/\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(url)) {
+      finish('<div class="tg-embed-card og" onclick="event.stopPropagation()"><img class="tg-embed-img" style="border-radius:0;" src="' + esc(url) + '" alt="Image" loading="lazy" onclick="window.gpTgOpenLightbox(\'' + esc(url) + '\')" /></div>');
+      return;
+    }
+
+    // 2. Direct Video URL
+    if (/\.(mp4|webm|mov)(\?.*)?$/i.test(url)) {
+      finish('<div class="tg-embed-card og" onclick="event.stopPropagation()"><video class="tg-embed-vid" style="margin:0;border-radius:0;" src="' + esc(url) + '" controls playsinline preload="metadata"></video></div>');
+      return;
+    }
+
+    // 3. Twitter / X / FxTwitter / VxTwitter / FixupX -> Expand via FxTwitter API (fallback VxTwitter)
+    var tw = parseTweetUrl(url);
+    if (tw) {
+      prevFetch('https://api.fxtwitter.com/' + encodeURIComponent(tw.user) + '/status/' + encodeURIComponent(tw.id))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (data && data.tweet) {
+            finish(buildTweetEmbedHtml(data.tweet, url));
+            return;
+          }
+          return prevFetch('https://api.vxtwitter.com/' + encodeURIComponent(tw.user) + '/status/' + encodeURIComponent(tw.id))
+            .then(function (r2) { return r2.ok ? r2.json() : null; })
+            .then(function (d2) {
+              if (d2 && (d2.text || d2.media_extended || d2.user_name)) {
+                finish(buildTweetEmbedHtml(d2, url));
+              } else {
+                finish('');
+              }
+            });
+        })
+        .catch(function () {
+          prevFetch('https://api.vxtwitter.com/' + encodeURIComponent(tw.user) + '/status/' + encodeURIComponent(tw.id))
+            .then(function (r2) { return r2.ok ? r2.json() : null; })
+            .then(function (d2) {
+              if (d2 && (d2.text || d2.media_extended || d2.user_name)) {
+                finish(buildTweetEmbedHtml(d2, url));
+              } else {
+                finish('');
+              }
+            }).catch(function () { finish(''); });
+        });
+      return;
+    }
+
+    // 4. YouTube & Shorts
+    var ytId = parseYouTubeId(url);
+    if (ytId) {
+      var thumb = 'https://i.ytimg.com/vi/' + ytId + '/hqdefault.jpg';
+      prevFetch('https://noembed.com/embed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + ytId))
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (info) {
+          var title = (info && info.title) ? info.title : 'YouTube Video';
+          var author = (info && info.author_name) ? info.author_name : 'YouTube';
+          finish(''
+            + '<div class="tg-embed-card yt" onclick="event.stopPropagation()">'
+            + '  <div class="tg-embed-inner">'
+            + '    <div style="font-size:10px;font-weight:900;color:#f87171;letter-spacing:1px;text-transform:uppercase;">YouTube &bull; ' + esc(author) + '</div>'
+            + '    <div style="font-size:13px;font-weight:800;color:#fff;margin-top:2px;">' + esc(title) + '</div>'
+            + '    <div class="tg-yt-thumb-wrap" onclick="window.gpTgPlayYouTube(this,\'' + esc(ytId) + '\',event)">'
+            + '      <img src="' + esc(thumb) + '" alt="YouTube" loading="lazy" />'
+            + '      <div class="tg-yt-play">\u25B6</div>'
+            + '    </div>'
+            + '  </div>'
+            + '</div>');
+        }).catch(function () {
+          finish(''
+            + '<div class="tg-embed-card yt" onclick="event.stopPropagation()">'
+            + '  <div class="tg-embed-inner">'
+            + '    <div style="font-size:11px;font-weight:800;color:#f87171;">YouTube Video</div>'
+            + '    <div class="tg-yt-thumb-wrap" onclick="window.gpTgPlayYouTube(this,\'' + esc(ytId) + '\',event)">'
+            + '      <img src="' + esc(thumb) + '" alt="YouTube" loading="lazy" />'
+            + '      <div class="tg-yt-play">\u25B6</div>'
+            + '    </div>'
+            + '  </div>'
+            + '</div>');
+        });
+      return;
+    }
+
+    // 5. Generic Website / Instagram / TikTok / Reddit OpenGraph Card via Microlink
+    prevFetch('https://api.microlink.io/?url=' + encodeURIComponent(url))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (res) {
+        var d = res && res.data;
+        if (!d || (!d.title && !d.image && !d.description)) {
+          finish('');
+          return;
+        }
+        var imgUrl = (d.image && d.image.url) ? d.image.url : '';
+        var site = d.publisher || (function () { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'Link'; } })();
+        var desc = (d.description || '').slice(0, 150);
+        finish(''
+          + '<div class="tg-embed-card og" onclick="event.stopPropagation()">'
+          + '  <a class="tg-og-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">'
+          + (imgUrl ? '<img class="tg-og-img" src="' + esc(imgUrl) + '" alt="" loading="lazy" onerror="this.remove();" />' : '')
+          + '    <div class="tg-embed-inner">'
+          + '      <div style="font-size:10px;font-weight:900;color:#38bdf8;letter-spacing:0.8px;text-transform:uppercase;">' + esc(site) + '</div>'
+          + (d.title ? '<div style="font-size:13px;font-weight:800;color:#fff;margin-top:2px;">' + esc(d.title) + '</div>' : '')
+          + (desc ? '<div style="font-size:12px;color:#cbd5e1;margin-top:3px;line-height:1.4;">' + esc(desc) + '</div>' : '')
+          + '    </div>'
+          + '  </a>'
+          + '</div>');
+      }).catch(function () { finish(''); });
   }
 
   // ===== 7. DIRECTORY, USERNAME, DIAMONDS & BANNER DATABASE OPS =====
@@ -1464,6 +2000,7 @@
     }).then(function (rows) {
       if (!Array.isArray(rows)) return;
       allDMs = rows;
+      handleIncomingNotifications(rows);
       updateUnreadBadge();
       if (tgActive) {
         renderTgSidebar();
@@ -1502,6 +2039,9 @@
       badge.textContent = unread > 99 ? '99+' : String(unread);
       badge.style.display = unread > 0 ? 'inline-flex' : 'none';
     }
+    try {
+      document.title = unread > 0 ? ('(' + unread + ') New Message \u2022 GoonPigs') : 'GoonPigs';
+    } catch (e) {}
   }
 
   function markConversationRead(partnerEmail) {
@@ -1995,6 +2535,7 @@
 
     var html = '';
     var lastDay = '';
+    var urlsToResolve = [];
     for (var i = 0; i < thread.length; i++) {
       var m = thread[i];
       var dayLabel = formatDayHeader(m.created_at);
@@ -2031,12 +2572,22 @@
       var isMedia = (m.msg_type === 'image' || m.msg_type === 'video') && m.media_url;
       if (m.msg_type === 'image' && m.media_url) {
         bodyHtml += '<img class="tg-media-img" src="' + esc(m.media_url) + '" alt="Photo" loading="lazy" onclick="window.gpTgOpenLightbox(\'' + esc(m.media_url) + '\')" />';
-        if (m.content) bodyHtml += '<div class="tg-caption">' + esc(m.content) + '</div>';
+        if (m.content) bodyHtml += '<div class="tg-caption">' + linkifyText(m.content) + '</div>';
       } else if (m.msg_type === 'video' && m.media_url) {
         bodyHtml += '<video class="tg-media-vid" src="' + esc(m.media_url) + '" controls playsinline preload="metadata"></video>';
-        if (m.content) bodyHtml += '<div class="tg-caption">' + esc(m.content) + '</div>';
+        if (m.content) bodyHtml += '<div class="tg-caption">' + linkifyText(m.content) + '</div>';
       } else {
-        bodyHtml += esc(m.content || '');
+        bodyHtml += linkifyText(m.content || '');
+        var firstUrl = extractFirstUrl(m.content || '');
+        if (firstUrl) {
+          var cached = linkPreviewCache[firstUrl];
+          if (cached && cached.status === 'done' && cached.html) {
+            bodyHtml += '<div class="tg-embed-slot" data-url="' + esc(firstUrl) + '">' + cached.html + '</div>';
+          } else if (!cached || cached.status === 'loading') {
+            bodyHtml += '<div class="tg-embed-slot" data-url="' + esc(firstUrl) + '"><div class="tg-embed-loading">Loading preview...</div></div>';
+            urlsToResolve.push(firstUrl);
+          }
+        }
       }
 
       var actionsHtml = ''
@@ -2063,6 +2614,10 @@
     box.innerHTML = html;
     if (forceScroll || nearBottom) {
       box.scrollTop = box.scrollHeight;
+    }
+
+    for (var ui = 0; ui < urlsToResolve.length; ui++) {
+      resolveLinkPreview(urlsToResolve[ui]);
     }
 
     markConversationRead(activePartnerEmail);
@@ -2321,6 +2876,8 @@
   }
 
   mountUI();
+  registerNotificationSW();
+  updateNotifButtons();
 
   wrapForHistory('gpOpenFFA', 'ffa');
   wrapForHistory('gpOpenKorean', 'korean');
@@ -2394,6 +2951,9 @@
     battleModeActive = false;
     activePartnerEmail = '';
     allDMs = [];
+    dmBootstrapped = false;
+    knownDmIds = {};
+    try { document.title = 'GoonPigs'; } catch (e) {}
     myUserRecord = null;
     replyTarget = null;
     openReactPickerId = null;
