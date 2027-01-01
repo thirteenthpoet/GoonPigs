@@ -48,6 +48,16 @@
   var quizCorrect = 0;
   var quizLocked = false;
 
+  // Master Review Sheet viewer state
+  var rsCanvasAnimId = null;
+  var rsActiveLevel = 1;
+  var rsReturnTo = 'map';
+  var rsMoodIdx = 0;
+  var rsSelfTest = false;
+  var rsFontScale = (function () {
+    try { return parseFloat(window.localStorage.getItem('gp_kr_rs_font') || '1') || 1; } catch (e) { return 1; }
+  })();
+
   // ===== 1. INJECT CSS =====
   var style = document.createElement('style');
   style.textContent = [
@@ -189,11 +199,129 @@
     '.kr-reveal-card { width: 230px; height: 310px; margin: 14px auto 18px; border-radius: 20px; border: 3px solid #fbbf24; overflow: hidden; position: relative; box-shadow: 0 0 45px rgba(251,191,36,0.55); animation: krCardFlipIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards; background: #09090b; }',
     '.kr-reveal-card img { width: 100%; height: 100%; object-fit: cover; display: block; }',
 
+    /* Roadmap Side Review Sheet Button (Appears next to every completed level) */
+    '@keyframes krRevGlow { 0%, 100% { box-shadow: 0 0 12px rgba(56,189,248,0.45), inset 0 0 10px rgba(56,189,248,0.18); } 50% { box-shadow: 0 0 24px rgba(56,189,248,0.85), inset 0 0 14px rgba(56,189,248,0.32); } }',
+    '.kr-node-review-btn { position: absolute; top: 50%; transform: translateY(-60%); z-index: 8; display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 999px; border: 1.5px solid #38bdf8; background: linear-gradient(135deg, rgba(8,24,48,0.94), rgba(15,35,68,0.96)); color: #e0f2fe; font-size: 10px; font-weight: 900; letter-spacing: 0.7px; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: transform 0.15s, background 0.15s, border-color 0.15s; animation: krRevGlow 2.4s infinite; }',
+    '.kr-node-review-btn.side-right { left: calc(100% + 12px); }',
+    '.kr-node-review-btn.side-left { right: calc(100% + 12px); }',
+    '.kr-node-review-btn::before { content: ""; position: absolute; top: 50%; width: 12px; height: 2px; background: rgba(56,189,248,0.7); pointer-events: none; }',
+    '.kr-node-review-btn.side-right::before { right: 100%; }',
+    '.kr-node-review-btn.side-left::before { left: 100%; }',
+    '.kr-node-review-btn:hover { transform: translateY(-60%) scale(1.07); border-color: #fff; background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }',
+    '.kr-node-review-btn.pending { border-color: rgba(148,163,184,0.45); background: rgba(24,24,27,0.88); color: #94a3b8; animation: none; }',
+    '.kr-node-review-btn.pending::before { background: rgba(148,163,184,0.35); }',
+
+    /* ===================== INTERACTIVE MASTER REVIEW SHEET (PDF-STYLE DOSSIER) ===================== */
+    '.kr-rs-root { --rs-accent: #38bdf8; --rs-accent2: #f5efe6; --rs-glow: rgba(56,189,248,0.42); --rs-bg: radial-gradient(circle at 75% 15%, rgba(2,132,199,0.28), transparent 55%), radial-gradient(circle at 18% 85%, rgba(245,158,11,0.12), transparent 50%), linear-gradient(165deg, #030b1b 0%, #06142e 48%, #020611 100%); position: relative; min-height: 100%; padding: 0 0 80px !important; background: var(--rs-bg); color: #e2e8f0; font-family: "Noto Sans Bengali", "Plus Jakarta Sans", "Noto Sans KR", -apple-system, sans-serif; }',
+    '#kr-rs-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; opacity: 0.92; }',
+    '.kr-rs-scanlines { position: fixed; inset: 0; pointer-events: none; z-index: 2; background: repeating-linear-gradient(0deg, rgba(255,255,255,0.014) 0px, rgba(255,255,255,0.014) 1px, transparent 1px, transparent 3px); }',
+
+    /* Sticky Reading Progress + Chapter Nav */
+    '.kr-rs-sticky { position: sticky; top: 0; z-index: 30; background: rgba(4, 10, 22, 0.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid color-mix(in srgb, var(--rs-accent) 35%, transparent); }',
+    '.kr-rs-prog-track { height: 3px; width: 100%; background: rgba(255,255,255,0.07); }',
+    '.kr-rs-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--rs-accent), var(--rs-accent2)); box-shadow: 0 0 12px var(--rs-glow); transition: width 0.1s linear; }',
+    '.kr-rs-toolbar { max-width: 920px; margin: 0 auto; padding: 9px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }',
+    '.kr-rs-jumps { display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding-bottom: 2px; scrollbar-width: none; }',
+    '.kr-rs-jumps::-webkit-scrollbar { display: none; }',
+    '.kr-rs-jbtn { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(12,22,42,0.85); color: #cbd5e1; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: all 0.15s; }',
+    '.kr-rs-jbtn:hover, .kr-rs-jbtn.active { border-color: var(--rs-accent); color: #fff; background: color-mix(in srgb, var(--rs-accent) 26%, #061020); box-shadow: 0 0 12px var(--rs-glow); }',
+    '.kr-rs-tools { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }',
+    '.kr-rs-tbtn { padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.16); background: rgba(15,23,42,0.88); color: #e2e8f0; font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.14s; white-space: nowrap; }',
+    '.kr-rs-tbtn:hover, .kr-rs-tbtn.active { border-color: var(--rs-accent); color: #fff; background: color-mix(in srgb, var(--rs-accent) 26%, #071124); }',
+
+    /* Document Page Container */
+    '.kr-rs-doc { position: relative; z-index: 6; max-width: 900px; margin: 20px auto 0; padding: 0 14px; display: flex; flex-direction: column; gap: 20px; font-size: calc(15px * var(--rs-font, 1)); line-height: 1.72; }',
+
+    /* Cover Sheet Header (PDF Title Card) */
+    '.kr-rs-cover { position: relative; overflow: hidden; border-radius: 22px; padding: 24px 24px 22px; background: linear-gradient(140deg, rgba(10, 22, 46, 0.9), rgba(5, 11, 24, 0.94)); border: 1.5px solid color-mix(in srgb, var(--rs-accent) 55%, transparent); box-shadow: 0 24px 65px rgba(0,0,0,0.68), inset 0 0 38px color-mix(in srgb, var(--rs-accent) 12%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }',
+    '.kr-rs-cover-grid { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; }',
+    '.kr-rs-badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--rs-accent) 20%, rgba(0,0,0,0.5)); border: 1px solid color-mix(in srgb, var(--rs-accent) 60%, transparent); color: var(--rs-accent2); font-size: 11px; font-weight: 900; letter-spacing: 1.2px; text-transform: uppercase; }',
+    '.kr-rs-h1 { font-size: 1.7em; font-weight: 900; color: #fff; margin: 10px 0 8px; line-height: 1.25; text-shadow: 0 0 22px var(--rs-glow); }',
+    '.kr-rs-intro { color: #cbd5e1; font-size: 0.95em; line-height: 1.72; }',
+    '.kr-rs-stat-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }',
+    '.kr-rs-stat-chip { padding: 4px 11px; border-radius: 999px; background: rgba(2,6,18,0.75); border: 1px solid color-mix(in srgb, var(--rs-accent) 40%, transparent); color: #e0f2fe; font-size: 12px; font-weight: 800; }',
+    '.kr-rs-cover-thumb { width: 98px; height: 132px; border-radius: 14px; overflow: hidden; border: 2px solid var(--rs-accent); box-shadow: 0 12px 28px rgba(0,0,0,0.65), 0 0 20px var(--rs-glow); flex-shrink: 0; cursor: pointer; }',
+    '.kr-rs-cover-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 15%; display: block; }',
+    '.kr-rs-mood-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.09); }',
+
+    /* Section Sheet Card (Like a Crisp Frosted PDF Page) */
+    '.kr-rs-sec { position: relative; border-radius: 20px; padding: 22px 22px 24px; background: rgba(9, 17, 34, 0.86); border: 1px solid color-mix(in srgb, var(--rs-accent) 32%, rgba(255,255,255,0.08)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 18px 50px rgba(0,0,0,0.52); scroll-margin-top: 76px; }',
+    '.kr-rs-sec::before { content: ""; position: absolute; top: 0; left: 22px; right: 22px; height: 2px; background: linear-gradient(90deg, var(--rs-accent), transparent); opacity: 0.75; }',
+    '.kr-rs-sec-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.09); }',
+    '.kr-rs-sec-num { width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0; background: linear-gradient(135deg, var(--rs-accent), color-mix(in srgb, var(--rs-accent) 45%, #1e1b4b)); color: #020617; font-weight: 900; font-size: 16px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 16px var(--rs-glow); }',
+    '.kr-rs-sec-title { font-size: 1.25em; font-weight: 900; color: #fff; line-height: 1.3; }',
+    '.kr-rs-sec-sub { font-size: 0.85em; color: #94a3b8; margin-top: 3px; }',
+
+    /* Callout & Formula Strip */
+    '.kr-rs-callout { padding: 12px 15px; border-radius: 13px; border-left: 3.5px solid var(--rs-accent); background: rgba(2, 8, 22, 0.72); color: #e2e8f0; margin-bottom: 14px; font-size: 0.96em; }',
+    '.kr-rs-callout.warn { border-left-color: #fbbf24; background: rgba(245, 158, 11, 0.1); color: #fef3c7; }',
+    '.kr-rs-callout.tip { border-left-color: #34d399; background: rgba(16, 185, 129, 0.1); color: #d1fae5; }',
+
+    /* Grammar Family Cards */
+    '.kr-rs-fam-grid { display: flex; flex-direction: column; gap: 14px; }',
+    '.kr-rs-fam { border-radius: 15px; padding: 16px 17px; background: rgba(4, 10, 24, 0.78); border: 1px solid rgba(148,163,184,0.2); transition: border-color 0.18s; }',
+    '.kr-rs-fam:hover { border-color: color-mix(in srgb, var(--rs-accent) 65%, transparent); }',
+    '.kr-rs-fam-head { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 10px; }',
+    '.kr-rs-fam-tag { padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--rs-accent) 22%, #09090b); border: 1px solid var(--rs-accent); color: #fff; font-weight: 900; font-size: 0.85em; }',
+    '.kr-rs-fam-title { font-size: 1.08em; font-weight: 900; color: #fff; }',
+    '.kr-rs-ul { list-style: none; display: flex; flex-direction: column; gap: 8px; padding: 0; margin: 0; }',
+    '.kr-rs-ul li { position: relative; padding-left: 16px; color: #dbeafe; }',
+    '.kr-rs-ul li::before { content: "\\25B8"; position: absolute; left: 0; top: 0; color: var(--rs-accent); font-weight: 900; }',
+    '.kr-rs-sub-ul { list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 6px 0 2px 14px; margin: 4px 0 0; border-left: 2px solid rgba(148,163,184,0.22); }',
+    '.kr-rs-sub-ul li { padding-left: 14px; font-size: 0.94em; color: #cbd5e1; }',
+    '.kr-rs-sub-ul li::before { content: "\\2022"; color: #fde047; }',
+
+    /* Interactive Tap-to-Speak Korean Chip */
+    '.kr-ko-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; margin: 1px 2px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--rs-accent) 45%, rgba(255,255,255,0.18)); background: rgba(14, 30, 58, 0.88); color: #f8fafc; font-family: "Noto Sans KR", sans-serif; font-weight: 800; font-size: 0.94em; cursor: pointer; vertical-align: baseline; transition: transform 0.12s, background 0.12s, border-color 0.12s; touch-action: manipulation; }',
+    '.kr-ko-chip:hover { border-color: #fde047; background: color-mix(in srgb, var(--rs-accent) 30%, #0f172a); transform: translateY(-1px); }',
+    '.kr-ko-chip:active { transform: scale(0.95); }',
+    '.kr-ko-chip .kr-ko-spk { font-size: 0.78em; opacity: 0.78; }',
+    '.kr-ko-hl { display: inline-block; padding: 0 6px; border-radius: 6px; background: rgba(250, 204, 21, 0.15); border: 1px solid rgba(250, 204, 21, 0.35); color: #fde047; font-family: "Noto Sans KR", sans-serif; font-weight: 800; font-size: 0.93em; }',
+
+    /* Conversion Mechanics Table + Self-Test Blur Mode */
+    '.kr-rs-tbl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 10px; }',
+    '.kr-rs-tbl-wrap { width: 100%; overflow-x: auto; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--rs-accent) 35%, rgba(255,255,255,0.1)); background: rgba(2, 6, 18, 0.82); }',
+    '.kr-rs-tbl { width: 100%; border-collapse: collapse; min-width: 620px; font-size: 0.88em; }',
+    '.kr-rs-tbl th { padding: 11px 12px; text-align: left; background: color-mix(in srgb, var(--rs-accent) 18%, #071224); color: #fff; font-weight: 900; border-bottom: 1.5px solid color-mix(in srgb, var(--rs-accent) 45%, transparent); }',
+    '.kr-rs-tbl td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.07); vertical-align: middle; color: #e2e8f0; }',
+    '.kr-rs-tbl tr:last-child td { border-bottom: none; }',
+    '.kr-rs-tbl tr:nth-child(even) td { background: rgba(255,255,255,0.025); }',
+    '.kr-rs-tbl td.c-type { font-weight: 900; color: var(--rs-accent2); white-space: nowrap; }',
+    '.kr-rs-tbl td.c-fixed { color: #7dd3fc; font-family: "Noto Sans KR", "Noto Sans Bengali", sans-serif; }',
+    '.kr-rs-tbl td.c-polite { color: #fde047; font-family: "Noto Sans KR", "Noto Sans Bengali", sans-serif; font-weight: 700; }',
+    '.kr-rs-tbl td.c-formal { color: #34d399; font-family: "Noto Sans KR", "Noto Sans Bengali", sans-serif; font-weight: 800; }',
+    '.kr-rs-tbl.self-test td.c-mask { filter: blur(6px); cursor: pointer; user-select: none; transition: filter 0.2s; }',
+    '.kr-rs-tbl.self-test td.c-mask.peek { filter: none; }',
+
+    /* Numbered Cards + Twin Showdown + Golden Pronunciation */
+    '.kr-rs-num-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 11px; margin-top: 12px; }',
+    '.kr-rs-num-card { padding: 14px; border-radius: 14px; background: rgba(4, 10, 24, 0.8); border: 1px solid rgba(148,163,184,0.22); }',
+    '.kr-rs-twin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px; }',
+    '.kr-rs-twin-card { padding: 14px 16px; border-radius: 15px; background: linear-gradient(135deg, rgba(14,30,58,0.85), rgba(30,14,42,0.85)); border: 1px solid color-mix(in srgb, var(--rs-accent) 45%, transparent); display: flex; align-items: center; justify-content: space-between; gap: 10px; }',
+    '.kr-rs-twin-vs { width: 32px; height: 32px; border-radius: 50%; background: var(--rs-accent); color: #020617; font-weight: 900; font-size: 11px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }',
+    '.kr-rs-pron-card { padding: 14px 16px; border-radius: 15px; background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(4,10,24,0.88)); border: 1px solid rgba(251,191,36,0.45); margin-top: 10px; }',
+    '.kr-rs-phonetic { display: inline-block; padding: 1px 7px; border-radius: 6px; background: rgba(52,211,153,0.18); border: 1px solid rgba(52,211,153,0.45); color: #6ee7b7; font-family: "Noto Sans KR", sans-serif; font-weight: 900; }',
+
+    /* Print / Save PDF Clean Styles */
+    '@media print {',
+    '  body * { visibility: hidden !important; }',
+    '  #kr-shell, #kr-shell .kr-body, .kr-rs-root, .kr-rs-doc, .kr-rs-doc * { visibility: visible !important; }',
+    '  #kr-shell { position: static !important; height: auto !important; overflow: visible !important; background: #fff !important; }',
+    '  .kr-topbar, .kr-rs-sticky, #kr-rs-canvas, .kr-rs-scanlines, .kr-rs-mood-bar, .kr-ko-spk { display: none !important; }',
+    '  .kr-rs-root { background: #fff !important; color: #111 !important; padding: 0 !important; }',
+    '  .kr-rs-cover, .kr-rs-sec, .kr-rs-fam, .kr-rs-callout, .kr-rs-num-card, .kr-rs-twin-card, .kr-rs-pron-card, .kr-rs-tbl-wrap { background: #fff !important; color: #111 !important; border-color: #cbd5e1 !important; box-shadow: none !important; break-inside: avoid; }',
+    '  .kr-rs-h1, .kr-rs-sec-title, .kr-rs-fam-title, .kr-rs-ul li, .kr-rs-sub-ul li, .kr-rs-intro, .kr-rs-tbl th, .kr-rs-tbl td, .kr-ko-chip, .kr-ko-hl { color: #111 !important; background: #f8fafc !important; text-shadow: none !important; }',
+    '}',
+
     '@media (max-width: 720px) {',
     '  .kr-hero-card { grid-template-columns: 1fr; text-align: center; }',
     '  .kr-mystery-mini { margin: 0 auto; }',
     '  .kr-anki-btns { grid-template-columns: repeat(2, 1fr); }',
     '  .kr-korean-big { font-size: 36px; }',
+    '  .kr-rs-cover-grid { grid-template-columns: 1fr; }',
+    '  .kr-rs-cover-thumb { width: 76px; height: 102px; }',
+    '  .kr-rs-sec { padding: 16px 14px 18px; }',
+    '  .kr-node-review-btn { padding: 5px 8px; font-size: 9px; }',
     '}'
   ].join('\n');
   document.head.appendChild(style);
@@ -796,10 +924,11 @@
 
         var unlocked = lvl <= (progress.unlocked_level || 1);
         var cardObj = progress.unlocked_cards && progress.unlocked_cards[String(lvl)];
-        var isDone = !!cardObj;
+        var doneStages = (progress.stages_done && progress.stages_done[String(lvl)]) ? progress.stages_done[String(lvl)].length : 0;
+        var isDone = !!cardObj || doneStages >= 10 || (progress.unlocked_level || 1) > lvl;
         var isCurrent = (lvl === (progress.unlocked_level || 1)) && !isDone;
         var hasContent = !!(window.GP_KR_LEVELS[lvl] && window.GP_KR_LEVELS[lvl].stages && window.GP_KR_LEVELS[lvl].stages.length > 0);
-        var doneStages = (progress.stages_done && progress.stages_done[String(lvl)]) ? progress.stages_done[String(lvl)].length : 0;
+        var hasReview = !!(window.GP_KR_LEVELS[lvl] && window.GP_KR_LEVELS[lvl].reviewSheet);
 
         var cls = 'kr-node-btn'
           + (boss ? ' boss' : '')
@@ -819,13 +948,19 @@
         }
 
         var labelText = isDone
-          ? ('\u2605 ' + esc(cardObj.name || ('Level ' + lvl)))
+          ? ('\u2605 ' + esc((cardObj && cardObj.name) ? cardObj.name : ('Level ' + lvl)))
           : (boss ? z.bossLabel : (isCurrent ? (hasContent ? 'Tap to Play' : 'Ready for Content') : ('Mystery #' + lvl)));
+
+        var revSideCls = (xPct > 55) ? 'side-left' : 'side-right';
+        var reviewSideHtml = isDone
+          ? ('  <button class="kr-node-review-btn ' + revSideCls + (hasReview ? '' : ' pending') + '" title="Open Level ' + lvl + ' Master Review Sheet" onclick="event.stopPropagation(); window.gpKrOpenReviewSheet(' + lvl + ', 'map')">\uD83D\uDCD8 ' + (hasReview ? 'Review' : 'Sheet') + '</button>')
+          : '';
 
         nodesHtml += ''
           + '<div id="kr-node-' + lvl + '" class="kr-node-wrap" style="left:' + xPct + '%;top:' + yPx + 'px;">'
           + (isCurrent ? '<div class="kr-here-tag">YOU ARE HERE</div>' : '')
           + '  <button class="' + cls + '" onclick="window.gpKrClickNode(' + lvl + ')">' + inner + '</button>'
+          +    reviewSideHtml
           + '  <div class="kr-node-label' + (boss ? ' boss-lbl' : '') + '">' + labelText + '</div>'
           + '</div>';
       }
@@ -1006,6 +1141,9 @@
     var claimBtn = (hasStages && pct >= 100 && !unlockedCard)
       ? '<div style="text-align:center;"><button class="kr-tab active" style="padding:14px 30px;font-size:15px;" onclick="window.gpKrClaimLevelCard(' + lvl + ')">\u2728 UNLOCK LEVEL ' + lvl + ' MYSTERY CARD!</button></div>'
       : '';
+    if (cfg && cfg.reviewSheet && (unlockedCard || pct >= 100)) {
+      claimBtn += '<div style="text-align:center;"><button class="kr-tab active" style="padding:12px 26px;font-size:13px;background:linear-gradient(90deg,#0284c7,#2563eb);" onclick="window.gpKrOpenReviewSheet(' + lvl + ', 'level')">\uD83D\uDCD8 OPEN LEVEL ' + lvl + ' MASTER REVIEW SHEET</button></div>';
+    }
 
     body.innerHTML = ''
       + '<div class="kr-level-page" style="background:' + theme.bg + ';">'
@@ -1432,6 +1570,474 @@
     body.innerHTML = '<div class="kr-study-wrap">' + buildAnkiHtml(true) + '</div>';
   }
 
+  // ===== 8B. UNIVERSAL INTERACTIVE MASTER REVIEW SHEET VIEWER (ALL 50 LEVELS) =====
+  function stopReviewCanvas() {
+    if (rsCanvasAnimId) {
+      cancelAnimationFrame(rsCanvasAnimId);
+      rsCanvasAnimId = null;
+    }
+    window.removeEventListener('mousemove', onRsPointerMove);
+    window.removeEventListener('touchstart', onRsTouchRipple);
+    window.removeEventListener('touchmove', onRsTouchRipple);
+  }
+
+  var rsPointer = { x: -9999, y: -9999 };
+  var rsRipples = [];
+  var rsLastRippleTs = 0;
+
+  function spawnRsRipple(x, y, maxR) {
+    var now = Date.now();
+    if (now - rsLastRippleTs < 90) return;
+    rsLastRippleTs = now;
+    rsRipples.push({ x: x, y: y, r: 8, max: maxR || 150, a: 0.55 });
+    if (rsRipples.length > 10) rsRipples.shift();
+  }
+
+  function onRsPointerMove(e) {
+    rsPointer.x = e.clientX;
+    rsPointer.y = e.clientY;
+    if (Math.random() < 0.08) spawnRsRipple(e.clientX, e.clientY, 130);
+  }
+
+  function onRsTouchRipple(e) {
+    if (e.touches && e.touches[0]) {
+      var t = e.touches[0];
+      rsPointer.x = t.clientX;
+      rsPointer.y = t.clientY;
+      spawnRsRipple(t.clientX, t.clientY, 165);
+    }
+  }
+
+  function startReviewCanvas(palette) {
+    stopReviewCanvas();
+    var canvas = document.getElementById('kr-rs-canvas');
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var pRgb = (palette && palette.primary) ? palette.primary : '56, 189, 248';
+    var sRgb = (palette && palette.secondary) ? palette.secondary : '251, 191, 36';
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+
+    rsRipples = [
+      { x: canvas.width * 0.82, y: canvas.height * 0.25, r: 24, max: 300, a: 0.32, ambient: true },
+      { x: canvas.width * 0.16, y: canvas.height * 0.72, r: 80, max: 260, a: 0.24, ambient: true }
+    ];
+
+    var dots = [];
+    var count = window.innerWidth < 720 ? 34 : 58;
+    for (var i = 0; i < count; i++) {
+      dots.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 1.1 + Math.random() * 2.2,
+        vx: (Math.random() - 0.5) * 0.42,
+        vy: -0.18 - Math.random() * 0.42,
+        alt: i % 4 === 0,
+        a: 0.28 + Math.random() * 0.55
+      });
+    }
+
+    window.addEventListener('mousemove', onRsPointerMove, { passive: true });
+    window.addEventListener('touchstart', onRsTouchRipple, { passive: true });
+    window.addEventListener('touchmove', onRsTouchRipple, { passive: true });
+
+    function tick() {
+      if (!document.getElementById('kr-rs-canvas')) { stopReviewCanvas(); return; }
+      if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) resize();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Interactive & ambient Force-Field rings
+      for (var ri = rsRipples.length - 1; ri >= 0; ri--) {
+        var rp = rsRipples[ri];
+        rp.r += rp.ambient ? 0.55 : 2.1;
+        if (rp.r > rp.max) {
+          if (rp.ambient) rp.r = 16;
+          else { rsRipples.splice(ri, 1); continue; }
+        }
+        var alpha = Math.max(0, (1 - rp.r / rp.max) * rp.a);
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(' + pRgb + ', ' + alpha.toFixed(3) + ')';
+        ctx.lineWidth = rp.ambient ? 1.4 : 1.9;
+        ctx.stroke();
+      }
+
+      // Drifting cosmic particles + interactive constellation links
+      for (var i = 0; i < dots.length; i++) {
+        var d = dots[i];
+        // Subtle force-field deflection around pointer/finger
+        var dxp = d.x - rsPointer.x;
+        var dyp = d.y - rsPointer.y;
+        var distP = Math.sqrt(dxp * dxp + dyp * dyp);
+        if (distP > 1 && distP < 120) {
+          var push = (1 - distP / 120) * 0.9;
+          d.x += (dxp / distP) * push;
+          d.y += (dyp / distP) * push;
+        }
+
+        d.x += d.vx;
+        d.y += d.vy;
+        if (d.y < -10) { d.y = canvas.height + 10; d.x = Math.random() * canvas.width; }
+        if (d.x < -10) d.x = canvas.width + 10;
+        if (d.x > canvas.width + 10) d.x = -10;
+
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(' + (d.alt ? sRgb : pRgb) + ', ' + d.a + ')';
+        ctx.fill();
+
+        for (var j = i + 1; j < dots.length; j++) {
+          var d2 = dots[j];
+          var dx = d.x - d2.x;
+          var dy = d.y - d2.y;
+          var dSq = dx * dx + dy * dy;
+          if (dSq < 12500) {
+            var lineA = (1 - dSq / 12500) * 0.16;
+            ctx.beginPath();
+            ctx.moveTo(d.x, d.y);
+            ctx.lineTo(d2.x, d2.y);
+            ctx.strokeStyle = 'rgba(' + pRgb + ', ' + lineA.toFixed(3) + ')';
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+          }
+        }
+      }
+
+      rsCanvasAnimId = requestAnimationFrame(tick);
+    }
+    tick();
+  }
+
+  // Format inline tokens: [[Korean|speakText]] -> clickable TTS chip, {{highlight}} -> gold pill, **bold** -> strong
+  function formatRsRich(str) {
+    var s = esc(str || '');
+    // [[display|speak]] or [[Korean]]
+    s = s.replace(/\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/g, function (_, disp, spk) {
+      var toSpeak = spk || disp;
+      var safeSpk = toSpeak.replace(/&#39;/g, '').replace(/&quot;/g, '');
+      return '<button type="button" class="kr-ko-chip" title="Tap to listen" onclick="window.gpKrSpeak(\'' + safeSpk + '\', event)">'
+        + disp + '<span class="kr-ko-spk">\uD83D\uDD0A</span></button>';
+    });
+    // {{highlight}}
+    s = s.replace(/\{\{([^}]+)\}\}/g, '<span class="kr-ko-hl">$1</span>');
+    // **bold**
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#fff;">$1</strong>');
+    return s;
+  }
+
+  function renderRsBlock(b, bIdx) {
+    if (!b) return '';
+    if (b.type === 'callout') {
+      return '<div class="kr-rs-callout' + (b.tone ? (' ' + esc(b.tone)) : '') + '">' + formatRsRich(b.text) + '</div>';
+    }
+    if (b.type === 'families') {
+      return '<div class="kr-rs-fam-grid">'
+        + (b.items || []).map(function (fam) {
+            var bulletsHtml = (fam.bullets || []).map(function (item) {
+              if (typeof item === 'string') return '<li>' + formatRsRich(item) + '</li>';
+              var sub = (item.sub || []).map(function (si) { return '<li>' + formatRsRich(si) + '</li>'; }).join('');
+              return '<li>' + formatRsRich(item.text) + (sub ? '<ul class="kr-rs-sub-ul">' + sub + '</ul>' : '') + '</li>';
+            }).join('');
+            return ''
+              + '<div class="kr-rs-fam">'
+              + '  <div class="kr-rs-fam-head">'
+              + '    <span class="kr-rs-fam-tag">' + esc(fam.tag) + '</span>'
+              + '    <div class="kr-rs-fam-title">' + formatRsRich(fam.title) + '</div>'
+              + '  </div>'
+              + '  <ul class="kr-rs-ul">' + bulletsHtml + '</ul>'
+              + (fam.note ? ('<div class="kr-rs-callout ' + esc(fam.noteTone || 'tip') + '" style="margin:10px 0 0;">' + formatRsRich(fam.note) + '</div>') : '')
+              + '</div>';
+          }).join('')
+        + '</div>';
+    }
+    if (b.type === 'bullets') {
+      var listHtml = (b.items || []).map(function (item) {
+        if (typeof item === 'string') return '<li>' + formatRsRich(item) + '</li>';
+        var sub = (item.sub || []).map(function (si) { return '<li>' + formatRsRich(si) + '</li>'; }).join('');
+        return '<li>' + formatRsRich(item.text) + (sub ? '<ul class="kr-rs-sub-ul">' + sub + '</ul>' : '') + '</li>';
+      }).join('');
+      return (b.heading ? '<div style="font-weight:900;color:#fff;margin:12px 0 8px;font-size:1.04em;">' + formatRsRich(b.heading) + '</div>' : '')
+        + '<ul class="kr-rs-ul" style="margin-bottom:10px;">' + listHtml + '</ul>';
+    }
+    if (b.type === 'table') {
+      var headers = (b.headers || []).map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('');
+      var rows = (b.rows || []).map(function (row) {
+        return '<tr>'
+          + '<td class="c-type">' + formatRsRich(row[0]) + '</td>'
+          + '<td class="c-fixed">' + formatRsRich(row[1]) + '</td>'
+          + '<td class="c-polite">' + formatRsRich(row[2]) + '</td>'
+          + '<td class="c-formal c-mask" onclick="this.classList.toggle(\'peek\')">' + formatRsRich(row[3]) + '</td>'
+          + '<td class="c-mask" onclick="this.classList.toggle(\'peek\')">' + formatRsRich(row[4]) + '</td>'
+          + '</tr>';
+      }).join('');
+      return ''
+        + '<div class="kr-rs-tbl-head">'
+        + '  <div>'
+        + (b.heading ? '<div style="font-weight:900;color:#fff;font-size:1.05em;">' + formatRsRich(b.heading) + '</div>' : '')
+        + (b.desc ? '<div style="font-size:0.88em;color:#94a3b8;margin-top:2px;">' + formatRsRich(b.desc) + '</div>' : '')
+        + '  </div>'
+        + '  <button type="button" id="kr-rs-selftest-btn" class="kr-rs-tbtn' + (rsSelfTest ? ' active' : '') + '" onclick="window.gpKrRsToggleSelfTest()">'
+        + (rsSelfTest ? '\uD83D\uDC41\uFE0F Self-Test: ON (Tap blurred cell)' : '\uD83D\uDC41\uFE0F Self-Test Mask')
+        + '  </button>'
+        + '</div>'
+        + '<div class="kr-rs-tbl-wrap">'
+        + '  <table id="kr-rs-conv-tbl" class="kr-rs-tbl' + (rsSelfTest ? ' self-test' : '') + '">'
+        + '    <thead><tr>' + headers + '</tr></thead>'
+        + '    <tbody>' + rows + '</tbody>'
+        + '  </table>'
+        + '</div>';
+    }
+    if (b.type === 'numberedCards') {
+      return (b.heading ? '<div style="font-weight:900;color:#fff;margin:14px 0 8px;font-size:1.04em;">' + formatRsRich(b.heading) + '</div>' : '')
+        + '<div class="kr-rs-num-grid">'
+        + (b.items || []).map(function (it, idx) {
+            return '<div class="kr-rs-num-card">'
+              + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">'
+              + '  <span style="width:24px;height:24px;border-radius:50%;background:var(--rs-accent);color:#020617;font-weight:900;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' + (idx + 1) + '</span>'
+              + '  <strong style="color:#fff;font-size:0.96em;">' + formatRsRich(it.title) + '</strong>'
+              + '</div>'
+              + '<div style="font-size:0.91em;color:#cbd5e1;line-height:1.62;">' + formatRsRich(it.body) + '</div>'
+              + '</div>';
+          }).join('')
+        + '</div>';
+    }
+    if (b.type === 'twins') {
+      return (b.heading ? '<div style="font-weight:900;color:#fff;margin:4px 0 10px;font-size:1.04em;">' + formatRsRich(b.heading) + '</div>' : '')
+        + '<div class="kr-rs-twin-grid">'
+        + (b.pairs || []).map(function (p) {
+            return '<div class="kr-rs-twin-card">'
+              + '<div style="flex:1;text-align:center;">'
+              + '  <div>' + formatRsRich('[[' + p.aWord + ']]') + ' <span class="kr-ko-hl">' + esc(p.aKey) + '</span></div>'
+              + '  <div style="font-size:0.86em;color:#cbd5e1;margin-top:4px;">' + esc(p.aMean) + '</div>'
+              + '</div>'
+              + '<div class="kr-rs-twin-vs">VS</div>'
+              + '<div style="flex:1;text-align:center;">'
+              + '  <div>' + formatRsRich('[[' + p.bWord + ']]') + ' <span class="kr-ko-hl">' + esc(p.bKey) + '</span></div>'
+              + '  <div style="font-size:0.86em;color:#cbd5e1;margin-top:4px;">' + esc(p.bMean) + '</div>'
+              + '</div>'
+              + '</div>';
+          }).join('')
+        + '</div>';
+    }
+    if (b.type === 'pronunciation') {
+      return (b.heading ? '<div style="font-weight:900;color:#fde047;margin:14px 0 6px;font-size:1.04em;">' + formatRsRich(b.heading) + '</div>' : '')
+        + (b.rules || []).map(function (r, idx) {
+            var exHtml = (r.examples || []).map(function (ex) {
+              return '<span style="display:inline-flex;align-items:center;gap:5px;margin:4px 8px 0 0;">'
+                + formatRsRich('[[' + ex.ko + ']]')
+                + ' <span style="color:#94a3b8;font-size:0.88em;">শোনায়</span> '
+                + '<span class="kr-rs-phonetic">' + esc(ex.sound) + '</span>'
+                + '</span>';
+            }).join('');
+            return '<div class="kr-rs-pron-card">'
+              + '<div style="font-weight:900;color:#fff;margin-bottom:6px;">' + (idx + 1) + '. ' + formatRsRich(r.rule) + '</div>'
+              + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">' + exHtml + '</div>'
+              + '</div>';
+          }).join('');
+    }
+    if (b.type === 'html') return b.html || '';
+    return '';
+  }
+
+  window.gpKrOpenReviewSheet = function (lvl, returnTo) {
+    var cfg = window.GP_KR_LEVELS[lvl] || null;
+    if (!cfg || !cfg.reviewSheet) {
+      openModal(''
+        + '<div style="font-size:44px;margin-bottom:8px;">\uD83D\uDCD8</div>'
+        + '<div style="font-size:11px;font-weight:900;letter-spacing:2px;color:#38bdf8;text-transform:uppercase;">LEVEL ' + lvl + ' REVIEW SHEET</div>'
+        + '<h3 style="font-size:21px;font-weight:900;color:#fff;margin:8px 0;">Review Sheet Slot Ready</h3>'
+        + '<p style="font-size:13px;color:#a1a1aa;line-height:1.6;margin-bottom:18px;">এই লেভেলের মাস্টার রিভিউ শিট এখনো যোগ করা হয়নি। তুমি যখনই লেভেল ' + lvl + '-এর রিভিউ পিডিএফ দেবে, এখানে ক্লিক করলেই সেটা ওপেন হবে!</p>'
+        + '<button class="kr-tab active" style="padding:10px 24px;" onclick="window.gpKrCloseModal()">ঠিক আছে</button>'
+      );
+      return;
+    }
+
+    rsActiveLevel = lvl;
+    rsReturnTo = returnTo || 'map';
+    rsSelfTest = false;
+    try {
+      if (window.history && window.history.pushState) {
+        window.history.pushState({ gpApp: true, view: 'kr-review-sheet', ts: Date.now() }, '');
+      }
+    } catch (e) {}
+    renderReviewSheet();
+  };
+
+  window.gpKrRsSetMood = function (idx) {
+    rsMoodIdx = idx;
+    renderReviewSheet();
+  };
+
+  window.gpKrRsFont = function (delta) {
+    rsFontScale = Math.max(0.85, Math.min(1.3, +(rsFontScale + delta).toFixed(2)));
+    try { window.localStorage.setItem('gp_kr_rs_font', String(rsFontScale)); } catch (e) {}
+    var doc = document.getElementById('kr-rs-doc');
+    if (doc) doc.style.setProperty('--rs-font', String(rsFontScale));
+  };
+
+  window.gpKrRsToggleSelfTest = function () {
+    rsSelfTest = !rsSelfTest;
+    var tbl = document.getElementById('kr-rs-conv-tbl');
+    var btn = document.getElementById('kr-rs-selftest-btn');
+    if (tbl) {
+      tbl.classList.toggle('self-test', rsSelfTest);
+      if (!rsSelfTest) {
+        var peeks = tbl.querySelectorAll('.peek');
+        for (var i = 0; i < peeks.length; i++) peeks[i].classList.remove('peek');
+      }
+    }
+    if (btn) {
+      btn.classList.toggle('active', rsSelfTest);
+      btn.textContent = rsSelfTest ? '\uD83D\uDC41\uFE0F Self-Test: ON (Tap blurred cell)' : '\uD83D\uDC41\uFE0F Self-Test Mask';
+    }
+  };
+
+  window.gpKrRsJump = function (secId, btnEl) {
+    var el = document.getElementById(secId);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (btnEl) {
+      var all = document.querySelectorAll('.kr-rs-jbtn');
+      for (var i = 0; i < all.length; i++) all[i].classList.remove('active');
+      btnEl.classList.add('active');
+    }
+  };
+
+  window.gpKrRsBack = function () {
+    stopReviewCanvas();
+    if (rsReturnTo === 'level') {
+      window.gpKrClickNode(rsActiveLevel);
+    } else {
+      window.gpKrSwitchView('map');
+    }
+  };
+
+  function renderReviewSheet() {
+    krView = 'level';
+    updateTopHUD();
+
+    var body = document.getElementById('kr-body');
+    var navR = document.getElementById('kr-nav-right');
+    if (!body) return;
+
+    var cfg = window.GP_KR_LEVELS[rsActiveLevel] || {};
+    var rs = cfg.reviewSheet;
+    if (!rs) return;
+    var z = getZoneForLevel(rsActiveLevel);
+
+    var moods = (rs.moods && rs.moods.length > 0) ? rs.moods : [
+      {
+        label: z.name,
+        accent: z.color,
+        accent2: '#f8fafc',
+        glow: z.color + '77',
+        bg: 'radial-gradient(circle at 75% 15%, ' + z.color + '33, transparent 55%), linear-gradient(165deg, #060914 0%, #0b1122 50%, #03050a 100%)',
+        primary: '56, 189, 248',
+        secondary: '251, 191, 36'
+      }
+    ];
+    if (rsMoodIdx >= moods.length) rsMoodIdx = 0;
+    var activeMood = moods[rsMoodIdx];
+
+    if (navR) {
+      navR.innerHTML = '<button class="kr-back-btn" onclick="window.gpKrRsBack()">&larr; ' + (rsReturnTo === 'level' ? ('Back to Level ' + rsActiveLevel) : 'Back to Roadmap') + '</button>';
+    }
+
+    var jumpBtnsHtml = (rs.sections || []).map(function (sec, idx) {
+      var sid = 'kr-rs-sec-' + idx;
+      return '<button type="button" class="kr-rs-jbtn' + (idx === 0 ? ' active' : '') + '" onclick="window.gpKrRsJump(\'' + sid + '\', this)">' + esc(sec.tabLabel || sec.title) + '</button>';
+    }).join('');
+
+    var moodBarHtml = (moods.length > 1)
+      ? '<div class="kr-rs-mood-bar">'
+        + '<span style="font-size:10px;font-weight:900;letter-spacing:1.2px;color:#94a3b8;text-transform:uppercase;margin-right:4px;">THEME:</span>'
+        + moods.map(function (m, mi) {
+            return '<button type="button" class="kr-rs-tbtn' + (mi === rsMoodIdx ? ' active' : '') + '" onclick="window.gpKrRsSetMood(' + mi + ')">' + esc(m.label) + '</button>';
+          }).join('')
+        + '<span style="margin-left:auto;font-size:11px;color:#7dd3fc;">\uD83D\uDD0A যেকোনো কোরিয়ান শব্দে ট্যাপ করলে উচ্চারণ শোনাবে</span>'
+        + '</div>'
+      : '<div style="margin-top:10px;font-size:11px;color:#7dd3fc;">\uD83D\uDD0A যেকোনো কোরিয়ান শব্দে ট্যাপ করলে উচ্চারণ শোনাবে</div>';
+
+    var thumbImg = (rs.coverImage) || (cfg.rewardCard && cfg.rewardCard.image) || '';
+    var thumbHtml = thumbImg
+      ? '<div class="kr-rs-cover-thumb" title="Inspect Level ' + rsActiveLevel + ' Card" onclick="window.gpKrInspectCard(' + rsActiveLevel + ')"><img src="' + esc(thumbImg) + '" alt="Level ' + rsActiveLevel + '" onerror="this.parentNode.style.display=\'none\';" /></div>'
+      : '';
+
+    var statsHtml = (rs.stats || []).map(function (st) {
+      return '<span class="kr-rs-stat-chip">' + esc(st) + '</span>';
+    }).join('');
+
+    var sectionsHtml = (rs.sections || []).map(function (sec, idx) {
+      var sid = 'kr-rs-sec-' + idx;
+      var blocksHtml = (sec.blocks || []).map(function (bl, bi) { return renderRsBlock(bl, bi); }).join('');
+      return ''
+        + '<section id="' + sid + '" class="kr-rs-sec">'
+        + '  <div class="kr-rs-sec-head">'
+        + '    <div class="kr-rs-sec-num">' + esc(sec.num || String(idx + 1)) + '</div>'
+        + '    <div>'
+        + '      <h2 class="kr-rs-sec-title">' + esc(sec.title) + '</h2>'
+        + (sec.subtitle ? '<div class="kr-rs-sec-sub">' + esc(sec.subtitle) + '</div>' : '')
+        + '    </div>'
+        + '  </div>'
+        +    blocksHtml
+        + '</section>';
+    }).join('');
+
+    var rootStyle = '--rs-accent:' + activeMood.accent
+      + ';--rs-accent2:' + (activeMood.accent2 || '#f5efe6')
+      + ';--rs-glow:' + (activeMood.glow || 'rgba(56,189,248,0.45)')
+      + ';--rs-bg:' + activeMood.bg + ';';
+
+    body.innerHTML = ''
+      + '<div class="kr-level-page kr-rs-root" style="' + rootStyle + '">'
+      + '  <canvas id="kr-rs-canvas"></canvas>'
+      + '  <div class="kr-rs-scanlines"></div>'
+      + '  <div class="kr-rs-sticky">'
+      + '    <div class="kr-rs-prog-track"><div id="kr-rs-prog-fill" class="kr-rs-prog-fill"></div></div>'
+      + '    <div class="kr-rs-toolbar">'
+      + '      <div class="kr-rs-jumps">' + jumpBtnsHtml + '</div>'
+      + '      <div class="kr-rs-tools">'
+      + '        <button type="button" class="kr-rs-tbtn" title="Smaller Text" onclick="window.gpKrRsFont(-0.08)">A-</button>'
+      + '        <button type="button" class="kr-rs-tbtn" title="Larger Text" onclick="window.gpKrRsFont(0.08)">A+</button>'
+      + '        <button type="button" class="kr-rs-tbtn" title="Print or Save as PDF" onclick="window.print()">\uD83D\uDDA8\uFE0F PDF</button>'
+      + '      </div>'
+      + '    </div>'
+      + '  </div>'
+      + '  <article id="kr-rs-doc" class="kr-rs-doc" style="--rs-font:' + rsFontScale + ';">'
+      + '    <header class="kr-rs-cover">'
+      + '      <div class="kr-rs-cover-grid">'
+      + '        <div>'
+      + '          <div class="kr-rs-badge">\uD83D\uDCD8 ' + esc(rs.badge || ('LEVEL ' + rsActiveLevel + ' MASTER REVIEW SHEET')) + '</div>'
+      + '          <h1 class="kr-rs-h1">' + esc(rs.title) + '</h1>'
+      + '          <p class="kr-rs-intro">' + formatRsRich(rs.intro || '') + '</p>'
+      + (statsHtml ? '<div class="kr-rs-stat-chips">' + statsHtml + '</div>' : '')
+      + '        </div>'
+      +          thumbHtml
+      + '      </div>'
+      +        moodBarHtml
+      + '    </header>'
+      +      sectionsHtml
+      + '    <div style="text-align:center;padding:12px 0 8px;">'
+      + '      <button type="button" class="kr-tab active" style="padding:11px 26px;" onclick="window.gpKrRsBack()">&larr; রিভিশন শেষ &bull; ফিরে যাও</button>'
+      + '    </div>'
+      + '  </article>'
+      + '</div>';
+
+    body.scrollTop = 0;
+    body.onscroll = function () {
+      var fill = document.getElementById('kr-rs-prog-fill');
+      if (!fill) return;
+      var maxScroll = body.scrollHeight - body.clientHeight;
+      var p = maxScroll > 0 ? Math.min(100, Math.round((body.scrollTop / maxScroll) * 100)) : 100;
+      fill.style.width = p + '%';
+    };
+
+    startReviewCanvas(activeMood);
+  }
+
   // ===== 9. MODAL & OPEN/CLOSE CONTROLS =====
   function openModal(html) {
     var m = document.getElementById('kr-modal');
@@ -1446,6 +2052,9 @@
   };
 
   window.gpKrSwitchView = function (view) {
+    stopReviewCanvas();
+    var body = document.getElementById('kr-body');
+    if (body) body.onscroll = null;
     if (view === 'map') renderRoadmap();
     else if (view === 'vault') renderCardVault();
     else if (view === 'review') renderAnkiReviewHub(false);
@@ -1467,6 +2076,7 @@
   };
 
   window.gpCloseKorean = function () {
+    stopReviewCanvas();
     krActive = false;
     window.gpKrCloseModal();
     var shell = document.getElementById('kr-shell');
