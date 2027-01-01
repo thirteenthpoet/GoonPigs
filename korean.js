@@ -953,7 +953,7 @@
 
         var revSideCls = (xPct > 55) ? 'side-left' : 'side-right';
         var reviewSideHtml = isDone
-          ? ('  <button class="kr-node-review-btn ' + revSideCls + (hasReview ? '' : ' pending') + '" title="Open Level ' + lvl + ' Master Review Sheet" onclick="event.stopPropagation(); window.gpKrOpenReviewSheet(' + lvl + ', 'map')">\uD83D\uDCD8 ' + (hasReview ? 'Review' : 'Sheet') + '</button>')
+          ? ('  <button class="kr-node-review-btn ' + revSideCls + (hasReview ? '' : ' pending') + '" title="Open Level ' + lvl + ' Master Review Sheet" onclick="event.stopPropagation(); window.gpKrOpenReviewSheet(' + lvl + ', \'map\')">\uD83D\uDCD8 ' + (hasReview ? 'Review' : 'Sheet') + '</button>')
           : '';
 
         nodesHtml += ''
@@ -1142,7 +1142,7 @@
       ? '<div style="text-align:center;"><button class="kr-tab active" style="padding:14px 30px;font-size:15px;" onclick="window.gpKrClaimLevelCard(' + lvl + ')">\u2728 UNLOCK LEVEL ' + lvl + ' MYSTERY CARD!</button></div>'
       : '';
     if (cfg && cfg.reviewSheet && (unlockedCard || pct >= 100)) {
-      claimBtn += '<div style="text-align:center;"><button class="kr-tab active" style="padding:12px 26px;font-size:13px;background:linear-gradient(90deg,#0284c7,#2563eb);" onclick="window.gpKrOpenReviewSheet(' + lvl + ', 'level')">\uD83D\uDCD8 OPEN LEVEL ' + lvl + ' MASTER REVIEW SHEET</button></div>';
+      claimBtn += '<div style="text-align:center;"><button class="kr-tab active" style="padding:12px 26px;font-size:13px;background:linear-gradient(90deg,#0284c7,#2563eb);" onclick="window.gpKrOpenReviewSheet(' + lvl + ', \'level\')">\uD83D\uDCD8 OPEN LEVEL ' + lvl + ' MASTER REVIEW SHEET</button></div>';
     }
 
     body.innerHTML = ''
